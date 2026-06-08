@@ -1,120 +1,68 @@
 # Simplify Swarm — Multi-Agent Code Simplification for Hermes Agent
 
-> *"Three narrow reviewers beat one broad reviewer."*
+Most code simplification tools check for style violations and linting. Simplify Swarm breaks your code down into risk tiers and cleans with surgical precision.
 
-A community skill that runs **three specialist sub-agents in parallel** over your recent code changes, each hunting a different class of problem. Inspired by Claude Code's `/simplify` and built with the upstream Hermes Agent `simplify-code` skill as foundation.
+Three parallel subagents attack your diff from different angles: **Hygiene** hunts dead code, AI slop, pass-through wrappers, and stale state — the stuff that rots silently. **Clarity** goes after duplication, naming rot, nested ternaries, and structural bloat — the stuff that makes your teammates sigh. **Correctness** traces N+1 queries, memory leaks, concurrency races, leaky abstractions, and silent failures — the stuff that breaks at 3am.
 
-## What It Does
+Then a consolidator merges, de-duplicates, and triages everything into a risk-tiered application order: SAFE (auto-applied — unused imports, dead branches), CAREFUL (applied with test verification — renames, extracted helpers), RISKY (flagged for human review — N+1 restructures, public API changes, concurrency fixes).
 
-```
-Your recent code diff
-         │
-    ┌────┴────┬────────────┐
-    ▼         ▼            ▼
-┌───────┐ ┌───────┐ ┌──────────────┐
-│Hygiene│ │Clarity│ │ Correctness  │
-│(SAFE) │ │(CAREF)│ │  (RISKY)     │
-└───┬───┘ └───┬───┘ └──────┬───────┘
-    │         │            │
-    └────┬────┴────────────┘
-         ▼
-   Consolidator
-   (merge + dedupe)
-         │
-         ▼
-Apply: SAFE → CAREFUL → RISKY
-```
+It's read-only during analysis — finds problems, doesn't touch your code until you've seen the consolidated report. Opt-in only, no auto-trigger. Run `/simplify` when you want to know what you actually shipped.
 
-### Three Agents, One Pass
+Built by synthesising 11 implementations: Anthropic's official code-simplifier plugin, nicknisi's essentials fork (AI slop detection, dead code removal), Navigator's ROI-gated config-driven approach, Addy Osmani's language-specific guidance and Chesterton's Fence, OMC's ai-slop-cleaner and 4-pass workflow, ECC's refactor-cleaner (knip/depcheck/ts-prune), WalletConnect's early-return patterns, Meta OpenEnv's TDD Red-Green-Refactor integration, GitHub Copilot's structured output format, and the Claude Code `/simplify` stop-hook architecture.
 
-| Agent | What It Finds | Risk Tier | Auto-Apply? |
-|-------|--------------|-----------|-------------|
-| **Hygiene** | Dead code, unused imports, AI slop, redundant abstractions, stale state, utility discovery | SAFE | ✓ |
-| **Clarity** | Duplication, naming issues, nested ternaries, deep nesting, long functions, consistency | CAREFUL | ✓ (with tests) |
-| **Correctness** | N+1 queries, memory leaks, concurrency bugs, leaky abstractions, silent failures | RISKY | ✗ (flagged for review) |
+Langauge-specific detectors for TypeScript/JavaScript, Python, and Go. N+1 query patterns. Memory leak signatures. Concurrency anti-patterns. Silent failure spots. All the things a general-purpose reviewer misses because it's looking too broad.
 
-### Why Three Agents?
+Companion to Hermes Agent's built-in `simplify-code` skill. That one's 175 lines, general-purpose, fast. This one's the deep clean — use it before PRs, before deploys, when you inherit code you don't trust.
 
-No single agent can reliably spot dead code, naming issues, AND N+1 queries in one pass. Specialization + parallelization catches more with less context-burn per agent. Three agents run concurrently — you pay the latency of one review, not three.
+Upstream enhancement PR is open with the 5 highest-value additions (risk-tiered application, Chesterton's Fence, AI slop detection, silent failure detection, structured output): https://github.com/NousResearch/hermes-agent/compare/main...Sahil-SS9/KenseiAgent:feat/enhance-simplify-code
+
+If you write a skill that pairs with this (CI integration, auto-test generator for findings, language pack for Rust/Zig/Kotlin), open a PR. Bug reports appreciated. If the Correctness agent flagged your code and you're annoyed — it's designed to be thorough.
 
 ## Installation
 
 ```bash
-# Clone into your Hermes skills directory
 mkdir -p ~/.hermes/skills/software-development
 cd ~/.hermes/skills/software-development
 git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git simplify-swarm
-
-# Or use the built-in Hermes skill installer (if available)
-hermes skills install Sahil-SS9/hermes-simplify-swarm
 ```
 
 No dependencies. No config required. Works on any Hermes Agent install.
 
-## Usage
+## Quick Start
 
 ```
 "simplify my changes"
-"clean up this code"
-"/simplify" 
-"run a simplify pass on src/auth/"
+/cleanup
+"deslop this module"
+"/simplify focus on correctness"
 ```
 
-The skill auto-detects scope via `git diff`. Applies SAFE changes automatically, CAREFUL changes with test verification, and flags RISKY findings for your review.
+The skill auto-detects scope via `git diff`. SAFE changes applied automatically. CAREFUL changes applied with test verification. RISKY findings flagged for you to decide.
 
-### Optional Config
+## The Three Agents
 
-Add `.kensei/simplify.yaml` to your project root for fine-grained control:
+| Agent | What It Hunts | Examples |
+|-------|--------------|---------|
+| **Hygiene** (SAFE) | Dead code, AI slop, redundant abstractions, stale state, utility discovery | Unused imports, `as any` casts, pass-through wrappers, duplicate state stores |
+| **Clarity** (CAREFUL) | Duplication, naming, structure, consistency | Nested ternaries, `data`/`temp` variables, 80-line functions, mixed arrow/function styles |
+| **Correctness** (RISKY) | N+1 queries, memory leaks, concurrency, leaky abstractions, silent failures | ORM queries in loops, unclosed resources, race conditions, empty catch blocks |
+
+## Configuration
+
+Optional `.kensei/simplify.yaml` in your project root:
 
 ```yaml
 simplify:
-  auto_apply: true          # Skip approval for SAFE+CAREFUL
+  auto_apply: true          # Skip approval for SAFE+CAREFUL tiers
   skip_patterns:
     - "*.test.*"
     - "*.generated.*"
   max_file_lines: 800
 ```
 
-## Language Support
-
-Specialized detectors for:
-
-| Language | N+1 Detection | Memory Leaks | Concurrency |
-|----------|--------------|-------------|-------------|
-| TypeScript/JS | Prisma, Sequelize, TypeORM, Mongoose patterns | Event listeners, intervals, closures | Promise.all misuse, race conditions |
-| Python | Django ORM, SQLAlchemy, Peewee patterns | Unclosed files, circular refs, signal handlers | asyncio.gather, threading.Lock |
-| Go | database/sql, GORM, sqlx patterns | Goroutine leaks, unclosed bodies, channel leaks | Mutex, WaitGroup, data races |
-
-## vs. Built-in `simplify-code`
-
-Hermes Agent ships with a built-in `simplify-code` skill (v1.0.0) that runs three lightweight reviewers (Reuse, Quality, Efficiency) in ~175 lines. It's fast and general-purpose.
-
-`simplify-swarm` is the **advanced companion** — add it when you need:
-- Risk-tiered application (safe changes auto-applied, risky ones flagged)
-- Language-specific N+1, memory leak, and concurrency detection
-- AI slop removal (AI-generated code patterns)
-- Stale state and utility discovery
-- Structured JSON output for CI/automation
-
-The two skills are complementary. Use `simplify-code` for quick passes. Use `simplify-swarm` for deep cleanup before PRs.
-
-## Contributing
-
-This is a community skill. Found a bug? Want better Python detectors? PRs welcome.
-
-```bash
-git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git
-cd hermes-simplify-swarm
-# Edit SKILL.md or references/*.md
-# Submit a PR
-```
-
 ## Credits
 
-- Built by [Sahil Saghir](https://github.com/Sahil-SS9) (KENSEI)
-- Inspired by [Claude Code's `/simplify`](https://github.com/anthropics/claude-plugins-official)
-- Agent architecture from [Hermes Agent upstream `simplify-code`](https://github.com/NousResearch/hermes-agent)
-- Research across 11 implementations (Addy Osmani, nicknisi, Navigator, OMC, ECC, WalletConnect, Meta OpenEnv, GitHub Copilot)
+Built by Sahil Saghir (KENSEI). Inspired by Claude Code's `/simplify` and the upstream Hermes Agent `simplify-code` skill.
 
 ## License
 
