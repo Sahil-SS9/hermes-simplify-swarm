@@ -1,7 +1,7 @@
 ---
 name: simplify-swarm
 description: Use when code has been written or modified and needs multi-pass simplification. Dispatches 3 parallel sub-agents (Hygiene, Clarity, Correctness) then consolidates findings and applies in SAFE→CAREFUL→RISKY tier order.
-version: 1.1.0
+version: 1.3.0
 author: KENSEI (Sahil 1000x)
 license: MIT
 metadata:
@@ -130,6 +130,18 @@ delegate_task(
 
 **Before dispatching:** Read the three reference files so their content can be injected into each agent's context. Use `skill_view(name='simplify-swarm', file_path='references/hygiene-agent.md')` etc.
 
+**Progress visibility (required):** `delegate_task` blocks until all agents return — typically 2–5 minutes with no intermediate output. Never leave the user staring at silence. Immediately before the dispatch call, print a status block so the wait is expected:
+
+```
+Dispatching 3 agents in parallel over {N} files ({diff size} diff):
+  1. Hygiene     — dead code, slop, redundant abstractions
+  2. Clarity     — duplication, naming, structure
+  3. Correctness — N+1, leaks, concurrency, silent failures
+
+Analysis-only phase: nothing is modified. Expect ~2–5 min of background work;
+a completion tick appears as each agent returns.
+```
+
 **Large diffs:** If the git diff exceeds 12,000 characters, split by file and dispatch per-file agent batches. Each agent still analyzes all files, but the diff in context is scoped to one file at a time to avoid context overflow.
 
 ## Step 3 — Consolidation
@@ -173,13 +185,21 @@ Produce a single structured plan:
 ...
 ```
 
-Report this to the user before applying. For autonomous mode (config `auto_apply: true`), skip the report display and proceed directly to Step 4.
+### Approval Gate — HARD STOP
+
+Present the consolidation report, then **STOP and wait for the user's reply**. Do not apply ANY change — including SAFE tier — until the user explicitly approves. End the turn with a question like:
+
+```
+Apply which tiers? [SAFE / SAFE+CAREFUL / all / none / pick items]
+```
+
+The ONLY exception is autonomous mode (project config `.kensei/simplify.yaml` with `auto_apply: true`) or the user having pre-authorised application in their invocation message (e.g. "simplify and apply everything safe"). Absent one of those, presenting the report and continuing to edit in the same turn is a skill violation — the report exists so the user can veto before files change.
 
 ## Step 4 — Tiered Application
 
-Apply changes in risk-tier order. After each tier: run tests. If tests fail, revert that tier's changes and escalate.
+Runs only after the approval gate clears. Apply changes in risk-tier order, narrating per tier ("Applying SAFE tier — {n} items…"). After each tier: run tests. If tests fail, revert that tier's changes and escalate.
 
-### Tier 1: SAFE (auto-apply)
+### Tier 1: SAFE (apply first once approved)
 
 Apply all SAFE findings directly. These are changes proven not to affect behavior:
 - Remove unused imports, variables, exports (verified by grep)
@@ -194,6 +214,8 @@ Apply all SAFE findings directly. These are changes proven not to affect behavio
 # After applying all SAFE changes
 {project_test_command} 2>&1 | tail -5
 ```
+
+If no project test command exists (new module, plugin with no test coverage): fall back to `python -c "import ast; ast.parse(...)"` syntax check + `python -c "from module import Class; Class()"` import-and-instantiate smoke test. If both pass, the changes are verified at the level available. If either fails, revert all SAFE changes and escalate.
 
 If tests fail: `git checkout -- .` (revert all), report which change caused the failure, escalate to user.
 
@@ -358,10 +380,14 @@ Correctness agent's leaky-abstraction and architectural findings feed into octac
 
 8. **Skipping the consolidation step.** If you apply Hygiene findings, then Clarity findings, then Correctness findings directly, you might apply contradictory changes. Always consolidate first.
 
+9. **Removing the wrong copy of a duplicate.** When multiple agents flag a duplicate method/function/block, always verify WHICH copy to keep before cutting. The first definition may be correctly placed (in the right section, near related code) while the second is a stray copy-paste. Before applying the patch: read both copies, note their positions in the file, confirm which one belongs, then explicitly target the stray. Cutting the well-placed copy and leaving the stray creates a worse outcome than the original duplication.
+
 ## Verification Checklist
 
 - [ ] Scope correctly identified (git diff, not full repo)
+- [ ] Dispatch status block printed BEFORE delegate_task (user knows what's running and for how long)
 - [ ] All three agents dispatched in parallel (not sequentially)
+- [ ] Approval gate honoured — no edits before the user replied (unless auto_apply/pre-authorised)
 - [ ] Each agent returned structured JSON (not free text)
 - [ ] Consolidation merged + de-duplicated correctly
 - [ ] Changes applied in SAFE → CAREFUL → RISKY order
