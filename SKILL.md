@@ -1,9 +1,10 @@
 ---
 name: simplify-swarm
-description: Use when code has been written or modified and needs multi-pass simplification. Dispatches 3 parallel sub-agents (Hygiene, Clarity, Correctness) then consolidates findings and applies in SAFE→CAREFUL→RISKY tier order.
-version: 1.3.0
-author: KENSEI (Sahil 1000x)
+description: Use after writing or modifying code to simplify it with three parallel read-only subagents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
+version: 2.0.0
+author: Sahil Saghir (Sahil-SS9), Hermes Agent
 license: MIT
+platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [simplify, refactor, code-quality, multi-agent, parallel, cleanup, dead-code, correctness]
@@ -14,11 +15,24 @@ metadata:
 
 ## Overview
 
-Multi-agent code simplification. Three specialist sub-agents run in parallel over the same diff, each focused on a distinct concern. A consolidator merges their findings, de-duplicates, and applies changes in risk-tier order: SAFE → CAREFUL → RISKY.
+Multi-agent code simplification. Three specialist sub-agents run in parallel over
+the same diff, each focused on a distinct concern. A consolidator merges their
+findings, de-duplicates, and applies changes in risk-tier order: SAFE → CAREFUL
+→ RISKY.
 
-**Why three agents instead of one:** No single agent can reliably spot dead code, naming issues, AND N+1 queries in one pass. Specialization + parallelization catches more with less context-burn per agent.
+**Why three agents instead of one:** no single agent reliably spots dead code,
+naming issues, AND N+1 queries in one pass. Specialization + parallelization
+catches more with less context-burn per agent.
 
-**Core principle:** Fresh eyes per concern. Analyze first (read-only), consolidate, then apply. Never edit during the analysis phase.
+**Core principle:** fresh eyes per concern. Analyze first (read-only), consolidate,
+then apply. Never edit during the analysis phase.
+
+**Platform-neutral:** the swarm pattern and the three agent definitions are
+portable. Only the *dispatch* step is platform-specific — see
+[`PLATFORMS.md`](PLATFORMS.md) for Hermes, Claude Code, and other platforms.
+
+Design rationale — why three agents, why risk tiers, why read-only, why language
+packs — is recorded in [`references/decisions.md`](references/decisions.md).
 
 ## When to Use
 
@@ -27,6 +41,8 @@ Multi-agent code simplification. Three specialist sub-agents run in parallel ove
 - When code works but feels heavy, repetitive, or fragile
 - Post-AI-generation cleanup (removes slop patterns)
 - User says "simplify", "clean up", "deslop", "tighten up", or "/simplify"
+- **After Hermaguard fixes** — run simplify on the combined diff (original +
+  Hermaguard fixes) to clean up any slop introduced during the fix round
 
 **Focus modifiers** — narrow the swarm to one or two agents:
 - "simplify focus on safety" → Hygiene only
@@ -34,26 +50,33 @@ Multi-agent code simplification. Three specialist sub-agents run in parallel ove
 - "simplify focus on performance" → Correctness only
 - "simplify focus on hygiene,clarity" → Hygiene + Clarity (skip Correctness)
 
-**Dry run:** "simplify but don't change anything" / "just report" → run all three, present findings, apply nothing.
+**Dry run:** "simplify but don't change anything" / "just report" → run all three,
+present findings, apply nothing.
 
-**Skip for:** config-only changes, docs-only changes, code already processed by the swarm in current session, code with no git history (can't verify what's modified).
+**Skip for:** config-only changes, docs-only changes, code already processed by the
+swarm in the current session, code with no git history (can't verify what's
+modified). **Exception:** when the user explicitly invokes simplify-swarm on
+untracked new files, use the full file contents as the diff scope instead of
+skipping. Adapt the agent prompts to state "these are new files — analyze the full
+content."
 
-## Architecture
+## How It Works
 
 ```
 ┌──────────────────────────────────────────┐
 │         Simplify Swarm Orchestrator       │
-│         (this skill)                      │
+│         (the agent running this skill)    │
 │                                            │
 │  1. Scope detection (git diff)            │
 │  2. Parallel dispatch (3 agents)          │
 │  3. Consolidation (merge + dedupe)        │
-│  4. Tiered application (SAFE→CAREFUL→RISKY)│
+│  4. Approval gate (HARD STOP)             │
+│  5. Tiered application (SAFE→CAREFUL→RISKY)│
 └──────────┬───────────┬───────────┬───────┘
            ▼           ▼           ▼
     ┌──────────┐ ┌──────────┐ ┌──────────────┐
     │ Hygiene  │ │ Clarity  │ │ Correctness  │
-    │ (SAFE)   │ │(CAREFUL) │ │ (RISKY)       │
+    │ (SAFE)   │ │(CAREFUL) │ │ (RISKY)      │
     └────┬─────┘ └────┬─────┘ └──────┬───────┘
          │            │              │
          └────────────┴──────────────┘
@@ -67,9 +90,37 @@ Multi-agent code simplification. Three specialist sub-agents run in parallel ove
               └─────────────┘
 ```
 
-## Step 1 — Scope Detection
+## The Three Agents
 
-Identify what code to analyze. Default: recently modified code in current session.
+| Agent | Concern | Risk tier | Prompt (Hermes) | Subagent (Claude Code) |
+|-------|---------|-----------|-----------------|------------------------|
+| **Hygiene** | Dead code, AI slop, redundant abstractions, stale state, utility discovery | SAFE | [`references/hygiene-agent.md`](references/hygiene-agent.md) | [`subagents/hygiene.md`](subagents/hygiene.md) |
+| **Clarity** | Duplication, naming, structure, consistency, comments | CAREFUL | [`references/clarity-agent.md`](references/clarity-agent.md) | [`subagents/clarity.md`](subagents/clarity.md) |
+| **Correctness** | N+1, memory leaks, concurrency, leaky abstractions, silent failures, performance | RISKY | [`references/correctness-agent.md`](references/correctness-agent.md) | [`subagents/correctness.md`](subagents/correctness.md) |
+
+Each agent is read-only and returns structured JSON. On Claude Code the subagent
+`tools` field omits Write/Edit, so read-only is enforced by construction.
+
+## Supported Languages
+
+Per-language detector catalogues live in `references/language-packs/`. Load the
+pack for the language(s) in the diff alongside the agent prompts at dispatch time.
+
+| Language | Pack | Coverage |
+|----------|------|----------|
+| TypeScript / JavaScript | [`references/language-packs/typescript.md`](references/language-packs/typescript.md) | N+1, leaks, concurrency, silent failures, slop, naming |
+| Python | [`references/language-packs/python.md`](references/language-packs/python.md) | N+1, leaks, concurrency, silent failures, slop, naming |
+| Go | [`references/language-packs/go.md`](references/language-packs/go.md) | N+1, leaks, concurrency, silent failures, slop, naming |
+| Rust | [`references/language-packs/rust.md`](references/language-packs/rust.md) | Ownership-aware: `unsafe`, ignored `Result`, needless clones, lock-across-await |
+
+To add a language (Zig, Kotlin, Java, C#): copy the Rust pack's structure, fill in
+the three tables, and register it above. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Procedure
+
+### Step 1 — Scope Detection
+
+Identify what code to analyze. Default: recently modified code in the current session.
 
 ```bash
 # Primary: staged changes
@@ -91,46 +142,44 @@ Filter to source files only. Exclude:
 
 If the filtered list is empty: report "No source files to simplify" and exit.
 
-If user specified explicit files or directories, use those instead.
+If the user specified explicit files or directories, use those instead.
 
-## Step 2 — Parallel Dispatch
+### Step 2 — Parallel Dispatch
 
-Dispatch all three agents simultaneously using `delegate_task` with the `tasks` array. Each agent receives the file list, git diff for those files, and its specialized prompt. Agents are READ-ONLY — they analyze and report, they do NOT edit.
+Dispatch all three agents **simultaneously**. Each agent receives the file list,
+the git diff, and its specialized prompt. Agents are READ-ONLY — they analyze and
+report, they do NOT edit.
+
+- **Hermes (default):** use `delegate_task` with the `tasks` array. Inject each
+  agent's `references/<x>-agent.md` content plus the relevant
+  `references/language-packs/<lang>.md` content into that agent's context.
+- **Claude Code:** spawn the three `subagents/*.md` via the `Task` tool in
+  parallel (they are read-only by construction).
+- **Other platforms:** see [`PLATFORMS.md`](PLATFORMS.md).
+
+Hermes dispatch shape:
 
 ```python
 delegate_task(
     tasks=[
         {
-            "goal": "Hygiene agent: Analyze code for dead code, AI slop (any casts, redundant guards, comments that restate code), redundant abstractions (pass-through wrappers, single-use helpers), stale state (feature flags always true/false, unreachable branches), and utility discovery opportunities.",
-            "context": """<file_list>{newline-separated file paths}</file_list>
-<git_diff>{git diff output for these files}</git_diff>
-<instructions>{Load from references/hygiene-agent.md}</instructions>""",
+            "goal": "Hygiene agent: find dead code, AI slop, redundant abstractions, stale state, utility opportunities.",
+            "context": "<file_list>...</file_list>\n<git_diff>...</git_diff>\n<instructions>references/hygiene-agent.md</instructions>\n<language_pack>references/language-packs/typescript.md</language_pack>",
             "toolsets": ["terminal", "file"],
-            "role": "leaf"
+            "role": "leaf",
         },
-        {
-            "goal": "Clarity agent: Analyze code for duplication, naming issues, structural complexity, and consistency problems.",
-            "context": """<file_list>{newline-separated file paths}</file_list>
-<git_diff>{git diff output for these files}</git_diff>
-<instructions>{Load from references/clarity-agent.md}</instructions>""",
-            "toolsets": ["terminal", "file"],
-            "role": "leaf"
-        },
-        {
-            "goal": "Correctness agent: Analyze code for N+1 queries, memory leaks, concurrency issues, leaky abstractions, silent failures, and performance problems.",
-            "context": """<file_list>{newline-separated file paths}</file_list>
-<git_diff>{git diff output for these files}</git_diff>
-<instructions>{Load from references/correctness-agent.md}</instructions>""",
-            "toolsets": ["terminal", "file"],
-            "role": "leaf"
-        }
+        { "goal": "Clarity agent: find duplication, naming, structure, consistency issues.", "context": "...\n<instructions>references/clarity-agent.md</instructions>..." },
+        { "goal": "Correctness agent: find N+1, leaks, concurrency, silent failures.", "context": "...\n<instructions>references/correctness-agent.md</instructions>..." },
     ]
 )
 ```
 
-**Before dispatching:** Read the three reference files so their content can be injected into each agent's context. Use `skill_view(name='simplify-swarm', file_path='references/hygiene-agent.md')` etc.
+**Before dispatching:** read the three agent reference files (and the relevant
+language packs) so their content can be injected into each agent's context.
 
-**Progress visibility (required):** `delegate_task` blocks until all agents return — typically 2–5 minutes with no intermediate output. Never leave the user staring at silence. Immediately before the dispatch call, print a status block so the wait is expected:
+**Progress visibility (required):** `delegate_task` blocks until all agents return —
+typically 2–5 minutes with no intermediate output. Never leave the user staring at
+silence. Immediately before dispatch, print a status block:
 
 ```
 Dispatching 3 agents in parallel over {N} files ({diff size} diff):
@@ -142,23 +191,34 @@ Analysis-only phase: nothing is modified. Expect ~2–5 min of background work;
 a completion tick appears as each agent returns.
 ```
 
-**Large diffs:** If the git diff exceeds 12,000 characters, split by file and dispatch per-file agent batches. Each agent still analyzes all files, but the diff in context is scoped to one file at a time to avoid context overflow.
+**Large diffs:** if the git diff exceeds 12,000 characters, split by file and
+dispatch per-file agent batches. Each agent still analyzes all files, but the diff
+in context is scoped to one file at a time to avoid context overflow.
 
-## Step 3 — Consolidation
+### Step 3 — Consolidation
 
-When all three agents return, merge their findings into a single change plan. Each agent returns structured JSON (see reference files for output format).
+When all three agents return, merge their findings into a single change plan. Each
+agent returns structured JSON (see the agent reference files for the output schema).
 
-### Merge Rules
+**Merge rules:**
 
-1. **De-duplicate:** If two agents flag the same line for the same reason, keep one.
-2. **Resolve conflicts:** If agents disagree (e.g., Clarity says rename, Correctness says the name is part of a public contract), the more conservative agent wins. Public contracts are never renamed.
-3. **Assign risk tier:** Each finding inherits its agent's risk tier unless the agent explicitly tagged it higher/lower.
-4. **Sort by tier then by file:** SAFE first, then CAREFUL, then RISKY. Within each tier, group by file to minimize edit churn.
-5. **Drop no-ops:** If a finding would require a change that doesn't improve anything concrete, drop it.
+1. **De-duplicate:** if two agents flag the same line for the same reason, keep one.
+2. **Resolve conflicts:** if agents disagree (e.g. Clarity says rename, Correctness
+   says the name is part of a public contract), the more conservative agent wins.
+   Public contracts are never renamed.
+3. **Assign risk tier:** each finding inherits its agent's risk tier unless the
+   agent explicitly tagged it higher/lower.
+4. **Sort by tier then by file:** SAFE first, then CAREFUL, then RISKY. Within each
+   tier, group by file to minimize edit churn.
+5. **Drop no-ops:** if a finding would require a change that doesn't improve
+   anything concrete, drop it.
+6. **Elevate multi-agent consensus:** when all three agents independently flag the
+   same issue — especially a runtime crash like a deleted init still referenced at
+   call sites — promote it to the top of the SAFE tier regardless of which agent(s)
+   flagged it. Three-agent agreement is a strong signal the issue is real and
+   urgent. Apply it first and call it out prominently in the report.
 
-### Consolidation Output
-
-Produce a single structured plan:
+**Consolidation output** — a single structured plan:
 
 ```
 ## Simplify Swarm — Consolidation Report
@@ -167,91 +227,85 @@ Produce a single structured plan:
 
 ### Hygiene Findings (SAFE — {count} items)
 - [SAFE] path/to/file.ts:42 — Unused import `lodash`
-- [SAFE] path/to/file.ts:78-82 — Unreachable branch after early return
-- [SAFE] path/to/file.ts:105 — Commented-out code block
-- [SAFE] path/to/file.ts:130 — Pass-through wrapper, inline the call
 ...
 
 ### Clarity Findings (CAREFUL — {count} items)
 - [CAREFUL] path/to/file.ts:15 — Nested ternary → if/else
-- [CAREFUL] path/to/file.ts:45 — Generic name `data` → `userProfile`
-- [CAREFUL] path/to/file.ts:60-95 — Function too long (52 lines), extract helper
 ...
 
 ### Correctness Findings (RISKY — {count} items)
 - [RISKY] path/to/file.ts:120 — N+1: query inside loop, missing .include()
-- [SAFE] path/to/file.ts:200 — Unused event listener (Correctness-tagged SAFE)
-- [CAREFUL] path/to/file.ts:250 — Empty catch block
 ...
 ```
 
 ### Approval Gate — HARD STOP
 
-Present the consolidation report, then **STOP and wait for the user's reply**. Do not apply ANY change — including SAFE tier — until the user explicitly approves. End the turn with a question like:
+Present the consolidation report, then **STOP and wait for the user's reply**. Do
+not apply ANY change — including SAFE tier — until the user explicitly approves.
+End the turn with:
 
 ```
 Apply which tiers? [SAFE / SAFE+CAREFUL / all / none / pick items]
 ```
 
-The ONLY exception is autonomous mode (project config `.kensei/simplify.yaml` with `auto_apply: true`) or the user having pre-authorised application in their invocation message (e.g. "simplify and apply everything safe"). Absent one of those, presenting the report and continuing to edit in the same turn is a skill violation — the report exists so the user can veto before files change.
+The ONLY exception is autonomous mode (project config `.kensei/simplify.yaml` with
+`auto_apply: true`) or the user having pre-authorised application in their
+invocation message (e.g. "simplify and apply everything safe"). Absent one of those,
+presenting the report and continuing to edit in the same turn is a skill violation —
+the report exists so the user can veto before files change.
 
-## Step 4 — Tiered Application
+### Step 4 — Tiered Application
 
-Runs only after the approval gate clears. Apply changes in risk-tier order, narrating per tier ("Applying SAFE tier — {n} items…"). After each tier: run tests. If tests fail, revert that tier's changes and escalate.
+Runs only after the approval gate clears. Apply changes in risk-tier order,
+narrating per tier. After each tier: run tests. If tests fail, revert that tier's
+changes and escalate.
 
-### Tier 1: SAFE (apply first once approved)
-
-Apply all SAFE findings directly. These are changes proven not to affect behavior:
+**Tier 1 — SAFE (apply first once approved):**
 - Remove unused imports, variables, exports (verified by grep)
-- Delete unreachable branches (verified by control flow analysis)
+- Delete unreachable branches (verified by control-flow analysis)
 - Remove commented-out code blocks
 - Inline pass-through wrappers
 - Remove redundant type assertions
-- Delete stale feature flags (check: is the flag always true or always false? If always false, flag the UNREACHABLE BRANCHES, not the import itself — the import IS used in the dead branches)
-- Remove AI slop comments (comments that restate WHAT the code does. KEEP comments that explain WHY — intent, workaround rationale, domain context. Check 2 lines of surrounding code: if the comment adds no information beyond the code itself, flag it for removal)
+- Delete stale feature flags (if always false, flag the UNREACHABLE BRANCHES, not
+  the import itself — the import IS used in the dead branches)
+- Remove AI slop comments (remove comments that restate WHAT the code does; KEEP
+  comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
 # After applying all SAFE changes
 {project_test_command} 2>&1 | tail -5
 ```
 
-If no project test command exists (new module, plugin with no test coverage): fall back to `python -c "import ast; ast.parse(...)"` syntax check + `python -c "from module import Class; Class()"` import-and-instantiate smoke test. If both pass, the changes are verified at the level available. If either fails, revert all SAFE changes and escalate.
+If no test command exists: fall back to a syntax check + import-and-instantiate
+smoke test. If either fails, revert all SAFE changes and escalate. If tests fail:
+`git checkout -- .`, report which change caused the failure, escalate.
 
-If tests fail: `git checkout -- .` (revert all), report which change caused the failure, escalate to user.
-
-### Tier 2: CAREFUL (apply with verification)
-
-Apply CAREFUL findings one file at a time, running tests after each file:
+**Tier 2 — CAREFUL (apply with verification), one file at a time:**
+- Rename variables (confirm not an exported/public symbol first)
+- Flatten nested ternaries to if/else
+- Extract repeated logic to a helper
+- Improve function decomposition
+- Consolidate duplicate blocks
+- Replace magic numbers with named constants
 
 ```
 for each file with CAREFUL findings:
     1. Apply all CAREFUL changes for that file
     2. Run tests
-    3. If pass → commit with message "simplify(clarity): {description}"
-    4. If fail → revert file, skip that file's changes, continue
+    3. If pass → commit "simplify(clarity): {description}"
+    4. If fail → revert file, skip, continue
 ```
 
-CAREFUL changes include:
-- Rename variables (check it's not an exported symbol first)
-- Flatten nested ternaries to if/else
-- Extract repeated logic to helper
-- Improve function decomposition
-- Consolidate duplicate blocks
-- Replace magic numbers with named constants
+**Critical:** before renaming anything, grep the full codebase to confirm it's not
+an export or public API. If it is, escalate to RISKY tier.
 
-**Critical:** Before renaming anything, grep the full codebase to confirm it's not an export or public API. If it is, escalate to RISKY tier.
+**Concurrency fixes:** when a CAREFUL finding involves a race on shared mutable
+state (e.g. lock scope), use the patterns in
+[`references/concurrency-fix-patterns.md`](references/concurrency-fix-patterns.md).
+The most common: extract shared data under lock, process outside lock, write
+results under lock. Do not hold a lock during CPU-bound or I/O-bound work.
 
-### Tier 3: RISKY (flag for review)
-
-Do NOT auto-apply RISKY findings. Present them to the user with:
-- The specific finding and file location
-- The risk (what could break)
-- A recommended fix
-- Whether tests exist that cover this code path
-
-User decides: apply, modify recommendation, or ignore.
-
-RISKY findings include:
+**Tier 3 — RISKY (flag for review, do NOT auto-apply):**
 - N+1 query restructuring
 - Memory leak fixes (changing resource lifecycle)
 - Concurrency fixes (changing execution order)
@@ -259,36 +313,47 @@ RISKY findings include:
 - Error handling changes (adding/removing try-catch)
 - Leaky abstraction repairs
 
-## Step 5 — Final Verification
+Present each RISKY finding with: the finding + file location, the risk (what could
+break), a recommended fix, and whether tests cover the code path. The user decides:
+apply, modify, or ignore.
 
-After all applied tiers:
+### Step 5 — Final Verification (verification ladder)
 
-```bash
-# Full test suite
-{project_test_command}
+Verify each applied tier against the strongest rung the project actually supports.
+Walk the ladder from cheapest to strongest; make the highest supported rung pass
+before declaring done:
 
-# Lint
-{project_lint_command}
-
-# Type check (if applicable)
-{project_typecheck_command}
-
-# Build (if applicable)
-{project_build_command}
-```
+1. **Syntax** — `ast.parse` / `tsc --noEmit` / `go build` / `cargo check` (no parse errors)
+2. **Smoke** — import and instantiate the changed module
+3. **Unit** — `{project_test_command}`
+4. **Integration** — tests exercising cross-module paths
+5. **Build / deploy** — `{project_build_command}` / lint / typecheck
 
 All must pass. If any fail, revert the last tier and report.
 
+### Terminal states
+
+The swarm ends in exactly one of three named states — report which:
+
+- **done** — all approved tiers applied and verified.
+- **escalated** — RISKY findings remain for the user to decide (a normal exit;
+  the user's decision determines whether the work is done).
+- **blocked** — a tier's tests failed and were reverted. Surface the failing
+  change and the test output; do not retry blindly.
+
+The consolidation report is the durable memory of the run: keep it as the record
+of what was found, applied, and left for the user.
+
 ## Configuration
 
-Optional `.kensei/simplify.yaml` in project root:
+Optional `.kensei/simplify.yaml` in project root (Hermes):
 
 ```yaml
 simplify:
   enabled: true
-  auto_apply: false         # Skip approval for SAFE+CAREFUL tiers
+  auto_apply: false          # Skip approval for SAFE+CAREFUL tiers
   scope: modified            # modified | staged | all | <glob>
-  skip_patterns:             # Files to skip
+  skip_patterns:
     - "*.test.*"
     - "*.spec.*"
     - "*.generated.*"
@@ -310,86 +375,96 @@ simplify:
     silent_failures: true
 ```
 
-## Language-Specific Detectors
+## Platforms
 
-The Correctness agent uses language-specific patterns. Key detectors:
-
-### TypeScript / JavaScript
-
-| Concern | Detection Pattern |
-|---------|------------------|
-| N+1 queries | `.find()` / `.map()` inside `for`/`.forEach`, missing `.include()` / `.preload()` / `.populate()` |
-| Memory leaks | `addEventListener` without `removeEventListener`, `setInterval` without `clearInterval`, closures capturing large scope, unmounted React state updates |
-| Concurrency | `Promise.all` on dynamic-length arrays, `.forEach(async` antipattern, shared mutable state across async boundaries |
-| Silent failures | `.catch()` with empty body, `.catch(() => {})`, `try {} catch {}` with no handling |
-
-### Python
-
-| Concern | Detection Pattern |
-|---------|------------------|
-| N+1 queries | ORM `.get()` / `.filter()` inside `for` loop, missing `.select_related()` / `.prefetch_related()` |
-| Memory leaks | Circular references with `__del__`, unclosed file handles, growing global lists/dicts, signal handlers without disconnect |
-| Concurrency | `asyncio.gather` with mutable shared state, missing `asyncio.Lock`, bare `threading.Thread` without join |
-| Silent failures | `except: pass`, bare `except:`, `except Exception:` that swallows, logging.error without re-raise |
-
-### Go
-
-| Concern | Detection Pattern |
-|---------|------------------|
-| N+1 queries | `db.Query()` / `db.QueryRow()` inside `for` loop |
-| Memory leaks | Goroutine without cancellation, unbuffered channel with no reader, `resp.Body` not closed |
-| Concurrency | Mutex not unlocked (missing `defer mu.Unlock()`), channel deadlock potential, data races on shared slices |
-| Silent failures | `_ = err`, `_ = result`, error not checked before use |
+Dispatch differs per platform; the swarm pattern and agent definitions are shared.
+See [`PLATFORMS.md`](PLATFORMS.md) for Hermes (default), Claude Code (native
+subagents), and other Agent-Skills-compatible platforms.
 
 ## Integration with Other Skills
 
-### With requesting-code-review
-
-Run simplify-swarm BEFORE requesting-code-review. Simplification reduces the diff surface the reviewer needs to analyze. The reviewer sees cleaner code.
-
-### With subagent-driven-development
-
-Add simplify-swarm as a post-task step in the per-task workflow:
-```
-Implementer → Spec Reviewer → Quality Reviewer → Simplify Swarm → Mark Complete
-```
-
-### With octacon-grill
-
-When octacon-grill challenges a coding plan, run simplify-swarm on the implemented code to validate that the plan didn't produce unnecessarily complex output.
-
-### With octacon-arch-review
-
-Correctness agent's leaky-abstraction and architectural findings feed into octacon-arch-review. If Correctness flags 3+ leaky-abstraction issues, trigger an architecture review.
+- **requesting-code-review** — run simplify-swarm BEFORE it. Simplification reduces
+  the diff surface the reviewer must analyze.
+- **subagent-driven-development** — add simplify-swarm as a post-task step:
+  `Implementer → Spec Reviewer → Quality Reviewer → Simplify Swarm → Mark Complete`.
+- **octacon-grill** — when it challenges a coding plan, run simplify-swarm on the
+  implemented code to validate the plan didn't produce unnecessary complexity.
+- **octacon-arch-review** — Correctness's leaky-abstraction findings feed into it.
+  If Correctness flags 3+ leaky-abstraction issues, trigger an architecture review.
 
 ## Common Pitfalls
 
-1. **Editing during analysis phase.** Agents must be read-only. They return JSON findings — the orchestrator applies changes. An agent that edits files directly can conflict with other agents.
+1. **Editing during analysis phase.** Agents must be read-only. They return JSON
+   findings — the orchestrator applies changes. An agent that edits files directly
+   can conflict with other agents.
 
-2. **Over-trusting dead code tools.** `knip` and `ts-prune` flag exports that ARE used dynamically (string-based imports, reflection). Always grep for the symbol name before removing.
+2. **Over-trusting dead code tools.** `knip` and `ts-prune` flag exports that ARE
+   used dynamically (string-based imports, reflection). Always grep for the symbol
+   name before removing.
 
-3. **Renaming without checking public contracts.** Export names, API route paths, DB column names, and config keys are contracts. Even if the name is bad, renaming breaks consumers. Flag as RISKY, don't auto-rename.
+3. **Renaming without checking public contracts.** Export names, API route paths,
+   DB column names, and config keys are contracts. Even if the name is bad, renaming
+   breaks consumers. Flag as RISKY, don't auto-rename.
 
-4. **Simplifying code you don't understand.** Chesterton's Fence: if you don't know why code exists, don't touch it. The agents must run `git blame` on suspicious patterns before flagging them for removal.
+4. **Simplifying code you don't understand.** Chesterton's Fence: if you don't know
+   why code exists, don't touch it. Run `git blame` on suspicious patterns before
+   flagging them for removal.
 
-5. **Batching too many changes.** Apply one file's worth of changes, then test. If you batch 10 files and something breaks, you don't know which change caused it.
+5. **Batching too many changes.** Apply one file's worth of changes, then test. If
+   you batch 10 files and something breaks, you don't know which change caused it.
 
-6. **Removing "unnecessary" error handling.** That empty catch block might be intentional — the error is expected and benign. Flag it, don't remove it. Let the user decide.
+6. **Removing "unnecessary" error handling.** That empty catch block might be
+   intentional — the error is expected and benign. Flag it, don't remove it. Let the
+   user decide.
 
-7. **Context overflow on large diffs.** If the git diff is >12k chars, don't stuff it all into agent context. Split by file. Each agent gets one file's diff at a time.
+7. **Context overflow on large diffs.** If the git diff is >12k chars, don't stuff
+   it all into agent context. Split by file.
 
-8. **Skipping the consolidation step.** If you apply Hygiene findings, then Clarity findings, then Correctness findings directly, you might apply contradictory changes. Always consolidate first.
+8. **Skipping the consolidation step.** Applying Hygiene, Clarity, and Correctness
+   findings directly risks contradictory changes. Always consolidate first.
 
-9. **Removing the wrong copy of a duplicate.** When multiple agents flag a duplicate method/function/block, always verify WHICH copy to keep before cutting. The first definition may be correctly placed (in the right section, near related code) while the second is a stray copy-paste. Before applying the patch: read both copies, note their positions in the file, confirm which one belongs, then explicitly target the stray. Cutting the well-placed copy and leaving the stray creates a worse outcome than the original duplication.
+9. **Removing the wrong copy of a duplicate.** When multiple agents flag a duplicate
+   method/function/block, always verify WHICH copy to keep before cutting. The first
+   definition may be correctly placed (in the right section, near related code) while
+   the second is a stray copy-paste. Before applying the patch: read both copies, note
+   their positions in the file, confirm which one belongs, then explicitly target the
+   stray. Cutting the well-placed copy and leaving the stray creates a worse outcome
+   than the original duplication.
+
+10. **Replacing `find -path` with `Path.glob` — depth mismatch.** When modernising a
+    shell `find -path "*/name/SKILL.md"` to Python `Path.glob("*/name/SKILL.md")`:
+    `find -path` uses fnmatch where `*` matches across slashes (any directory depth).
+    `Path.glob`'s `*` matches exactly ONE directory component. They are NOT
+    equivalent. A skill at `skills/devops/governance/SKILL.md` (depth 3) is found by
+    `find -path "*/governance/SKILL.md"` but MISSED by `glob("*/governance/SKILL.md")`.
+    The correct Python equivalent is `glob("**/name/SKILL.md")` — `**` matches any
+    number of directory components including zero. Always verify with at least one
+    skill at each depth level before shipping the rewrite.
+
+11. **Approval gate violation — RISKY tier applied without explicit go-ahead.** The
+    approval gate says: present the consolidation report, then STOP. Apply nothing
+    until the user replies. When findings from different reviews overlap (e.g. a
+    hermaguard CRITICAL is the same code change as a simplify-swarm RISKY item),
+    surface the overlap explicitly: "The hermaguard CRITICALs are the same code
+    changes as simplify-swarm RISKY R1/R2/R5. Apply these together?" Don't assume
+    the user sees the connection.
+
+12. **Severity inflation from pattern matching.** Swarms inflate severity on narrow
+    `except` clauses, missing guards in callee internals. Before accepting any HIGH+
+    finding, read both sides of the call chain — the swarm saw the throw site, not
+    the catch site. Full pattern catalogue and user triage workflow in
+    [`references/swarm-triage-pitfalls.md`](references/swarm-triage-pitfalls.md).
 
 ## Verification Checklist
 
 - [ ] Scope correctly identified (git diff, not full repo)
-- [ ] Dispatch status block printed BEFORE delegate_task (user knows what's running and for how long)
+- [ ] Dispatch status block printed BEFORE dispatch (user knows what's running and for how long)
 - [ ] All three agents dispatched in parallel (not sequentially)
+- [ ] Relevant language packs loaded alongside the agent prompts
 - [ ] Approval gate honoured — no edits before the user replied (unless auto_apply/pre-authorised)
 - [ ] Each agent returned structured JSON (not free text)
 - [ ] Consolidation merged + de-duplicated correctly
+- [ ] Multi-agent consensus items elevated to top of SAFE tier
 - [ ] Changes applied in SAFE → CAREFUL → RISKY order
 - [ ] Tests pass after each tier
 - [ ] No public API contracts broken

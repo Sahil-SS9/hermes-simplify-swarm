@@ -1,0 +1,25 @@
+name: validate
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Structural validation (frontmatter, links, read-only subagents)
+        run: python3 scripts/validate.py
+
+      - name: Eval harness sanity check (oracle F1 must be 1.0)
+        run: python3 scripts/score.py evals/findings.sample.json

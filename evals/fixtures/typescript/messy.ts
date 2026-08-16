@@ -1,0 +1,50 @@
+import { debounce } from "lodash";
+import { User, fetchUser, fetchPosts } from "./api";
+
+// Process the user's dashboard
+export function buildDashboard(userId: string) {
+  // get the user
+  const data: any = fetchUser(userId);
+
+  // TODO: remove this old caching code
+  // const cache = new Map<string, any>();
+  // if (cache.has(userId)) {
+  //   return cache.get(userId);
+  // }
+
+  const posts = [];
+  for (const postId of data.postIds) {
+    const post = fetchPosts(postId);
+    posts.push(post);
+  }
+
+  const displayName = data.name !== undefined && data.name !== null && data.name !== ""
+    ? data.name
+    : "Anonymous";
+
+  const isActive = data.status === "active" ? data.plan === "pro" ? "pro-active" : "active" : "inactive";
+
+  window.addEventListener("resize", () => {
+    console.log("resized");
+  });
+
+  try {
+    return processPosts(posts);
+  } catch (e) {
+    // ignore
+  }
+
+  return data;
+}
+
+export function getUser(id: string) {
+  return fetchUser(id);
+}
+
+function processPosts(posts: any[]) {
+  const temp: any[] = [];
+  for (const p of posts) {
+    temp.push({ id: p.id, title: p.title, score: p.score * 1.15 });
+  }
+  return temp;
+}

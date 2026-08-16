@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Score a simplify-swarm findings report against the seeded-issue manifest.
+
+Usage:
+    python3 scripts/score.py evals/findings.sample.json
+    python3 scripts/score.py /path/to/my-findings.json
+
+The findings file is a JSON object with a top-level "findings" array. Each entry
+needs at least: "language", "category", "subcategory" (an optional "file" is
+ignored for matching). Scoring matches unique (category, subcategory) pairs per
+language — it measures CATEGORY coverage, not instance-level recall. See
+evals/README.md for the rationale.
+
+Stdlib-only. Exit 0 on success, 1 on missing/empty findings.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_manifest() -> dict:
+    return json.loads((ROOT / "evals" / "manifest.json").read_text(encoding="utf-8"))
+
+
+def load_findings(path: str) -> list[dict]:
+    p = Path(path)
+    if not p.is_absolute():
+        p = ROOT / path
+    data = json.loads(p.read_text(encoding="utf-8"))
+    items = data.get("findings", data if isinstance(data, list) else [])
+    return items
+
+
+def f1(p: float, r: float) -> float:
+    if p + r == 0:
+        return 0.0
+    return 2 * p * r / (p + r)
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("usage: python3 scripts/score.py <findings.json>")
+        return 1
+
+    manifest = load_manifest()
+    items = load_findings(sys.argv[1])
+
+    if not items:
+        print("no findings in input")
+        return 1
+
+    # group found (category, subcategory) pairs by language
+    found_by_lang: dict[str, set] = {}
+    for f in items:
+        lang = f.get("language", "")
+        found_by_lang.setdefault(lang, set()).add((f.get("category"), f.get("subcategory")))
+
+    print(f"{'language':<12} {'seed':>5} {'found':>5} {'TP':>4} {'FP':>4} {'FN':>4} "
+          f"{'P':>6} {'R':>6} {'F1':>6}")
+    print("-" * 68)
+
+    tot_seed = tot_found = tot_tp = tot_fp = tot_fn = 0
+    for lang, m in manifest.items():
+        seeded = {(i["category"], i["subcategory"]) for i in m["issues"]}
+        found = found_by_lang.get(lang, set())
+        tp = seeded & found
+        fp = found - seeded
+        fn = seeded - found
+        p = len(tp) / len(found) if found else 0.0
+        r = len(tp) / len(seeded) if seeded else 0.0
+        print(f"{lang:<12} {len(seeded):>5} {len(found):>5} {len(tp):>4} {len(fp):>4} "
+              f"{len(fn):>4} {p:>6.2f} {r:>6.2f} {f1(p, r):>6.2f}")
+        tot_seed += len(seeded)
+        tot_found += len(found)
+        tot_tp += len(tp)
+        tot_fp += len(fp)
+        tot_fn += len(fn)
+
+    print("-" * 68)
+    tp = tot_tp / tot_found if tot_found else 0.0
+    tr = tot_tp / tot_seed if tot_seed else 0.0
+    print(f"{'TOTAL':<12} {tot_seed:>5} {tot_found:>5} {tot_tp:>4} {tot_fp:>4} "
+          f"{tot_fn:>4} {tp:>6.2f} {tr:>6.2f} {f1(tp, tr):>6.2f}")
+
+    # warn about unseeded languages in the findings (likely a mislabel)
+    unseeded = set(found_by_lang) - set(manifest)
+    if unseeded:
+        print(f"\nWARNING: findings reference unseeded language(s): {sorted(unseeded)}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
