@@ -1,7 +1,9 @@
 # Evals
 
 The eval harness measures whether the swarm *catches* what it is designed to
-catch. It is a detection benchmark, not a style benchmark.
+catch. It is a detection benchmark, not a style benchmark. The full set of
+v2.0.0 detection guarantees is enumerated in `BENCHMARK.md` → "Detection
+guarantees"; this document covers the eval side (fixtures + scoring).
 
 ## Layout
 

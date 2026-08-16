@@ -81,10 +81,10 @@ consolidator can triage findings — not just merge prose.
 | **CAREFUL** | Applied one file at a time with test verification | Renames, nested-ternary flattening, extracted helpers, magic-number constants |
 | **RISKY** | Flagged for you to decide — never auto-applied | N+1 restructures, public API changes, concurrency fixes, error-handling changes |
 
-Before the report is shown, the consolidator verifies each HIGH+/RISKY finding
-against the code itself (re-reading the cited line and both sides of the call
-chain) and reports a correction rate — how many agent findings survived
-verification.
+Before the report is shown, the consolidator verifies each high-confidence /
+RISKY finding against the code itself (re-reading the cited line and both sides
+of the call chain) and reports a correction rate — how many agent findings
+survived verification.
 
 **The approval gate is hard.** After the consolidation report, the swarm stops
 and asks:
@@ -163,6 +163,20 @@ languages, plus negative fixtures (clean code and red-herring guards that must
 produce zero findings) so `scripts/score.py` measures precision as well as
 recall. See [`BENCHMARK.md`](BENCHMARK.md) for the methodology and honest
 limitations.
+
+## Detection guarantees
+
+- **Performance findings need a measurable basis** — no raw "this is slow" claims.
+- **Uncovered swallowed errors are RISKY** — an empty catch with no test coverage
+  is flagged RISKY, not auto-applied.
+- **Negative fixtures guard precision** — clean / red-herring code must produce
+  zero findings.
+- **Verify-before-apply** — the consolidator re-reads high-confidence / RISKY
+  findings against the code and reports a correction rate.
+- **Correction feedback loop** — real-world false positives and negatives feed
+  back into better detection, gated on the eval score.
+
+Full scope and owners in [`BENCHMARK.md`](BENCHMARK.md) → "Detection guarantees".
 
 ## Security
 

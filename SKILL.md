@@ -199,12 +199,12 @@ agent returns structured JSON (see the agent definitions for the output schema).
    call sites — promote it to the top of the SAFE tier regardless of which agent(s)
    flagged it. Three-agent agreement is a strong signal the issue is real and
    urgent. Apply it first and call it out prominently in the report.
-7. **Verify-before-accept:** before a HIGH+ or RISKY finding is accepted into the
-   plan, re-read it against the tree yourself — grep the cited `file:line`, read
-   both sides of the call chain (throw site AND catch site), and confirm the fix
-   is safe in context. Findings that don't survive verification are downgraded
-   (severity/risk) or dropped; note the correction so the agents aren't trusted
-   blindly next run.
+7. **Verify-before-accept:** before a finding with `confidence: "high"` or
+   `override_risk: "RISKY"` is accepted into the plan, re-read it against the
+   tree yourself — grep the cited `file:line`, read both sides of the call chain
+   (throw site AND catch site), and confirm the fix is safe in context. Findings
+   that don't survive verification are downgraded (confidence/risk) or dropped;
+   note the correction so the agents aren't trusted blindly next run.
 
 **Consolidation output** — a single structured plan:
 
@@ -228,12 +228,12 @@ agent returns structured JSON (see the agent definitions for the output schema).
 
 ### Verification Pass (verify-before-apply)
 
-Before presenting, re-read every HIGH+ and RISKY finding against the tree (grep
-the cited `file:line`, read both the throw site and the catch site). Record the
-outcome:
+Before presenting, re-read every finding with `confidence: "high"` or
+`override_risk: "RISKY"` against the tree (grep the cited `file:line`, read both
+the throw site and the catch site). Record the outcome:
 
 - {accepted} findings accepted as-is
-- {corrected} findings corrected (severity or risk downgraded)
+- {corrected} findings corrected (confidence or risk downgraded)
 - {dropped} findings dropped (did not survive re-reading)
 
 Correction rate = (corrected + dropped) / total. A high rate means the agents
@@ -455,9 +455,10 @@ simplify:
     assume the user sees the connection.
 
 12. **Severity inflation from pattern matching.** Swarms inflate severity on narrow
-    `except` clauses, missing guards in callee internals. Before accepting any HIGH+
-    finding, read both sides of the call chain — the swarm saw the throw site, not
-    the catch site. Full pattern catalogue and user triage workflow in
+    `except` clauses, missing guards in callee internals. Before accepting any
+    high-confidence / RISKY finding, read both sides of the call chain — the swarm
+    saw the throw site, not the catch site. Full pattern catalogue and user triage
+    workflow in
     [`references/swarm-triage-pitfalls.md`](references/swarm-triage-pitfalls.md).
 
 ## Verification Checklist

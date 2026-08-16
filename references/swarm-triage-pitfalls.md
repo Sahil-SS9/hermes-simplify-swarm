@@ -13,10 +13,10 @@ surface was near-nil. A maintainer downgraded it to LOW: "Both swarms flagging
 it independently just means both pattern-matched the same narrow except clause
 without reading the callee."
 
-**Rule:** before accepting any HIGH+ finding from a swarm, read both sides of
-the call chain yourself. A swarm sees the throw site; it does NOT see the catch
-site inside the callee. This is the single most common false-positive pattern in
-adversarial reviews.
+**Rule:** before accepting any high-confidence / RISKY finding from a swarm,
+read both sides of the call chain yourself. A swarm sees the throw site; it does
+NOT see the catch site inside the callee. This is the single most common
+false-positive pattern in adversarial reviews.
 
 ## Recommendations Without Domain Context
 
@@ -69,8 +69,9 @@ the wrong time produce garbage data.
 
 The canonical triage pass after a swarm runs:
 
-1. **Verify every HIGH+ claim against the tree.** The swarm cites file:line;
-   grep it yourself. ~30% of severity calls shift on second reading.
+1. **Verify every high-confidence / RISKY claim against the tree.** The swarm
+   cites file:line; grep it yourself. ~30% of severity calls shift on second
+   reading.
 2. **Correct severity.** Pattern-matched except clauses, regexes, and race
    conditions are the most common over-inflations. Read the callee, not just the
    throw site.

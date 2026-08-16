@@ -12,7 +12,7 @@ Two complementary signals:
 
 1. **Deterministic scoring** — `scripts/score.py` compares a consolidated findings
    report against a manifest of seeded issues and reports precision, recall, and
-   F1 per agent. This is the repeatable, CI-enforced number.
+   F1 per language and overall. This is the repeatable, CI-enforced number.
 2. **Trajectory review** — because the swarm is a multi-agent process, the *way*
    it runs matters as much as the final list: did it dispatch all three agents in
    parallel, did it consolidate rather than double-apply, did it honour the
@@ -32,8 +32,9 @@ python3 scripts/validate.py
 python3 scripts/score.py evals/findings.sample.json   # or your own consolidated report
 ```
 
-`evals/fixtures/<lang>/manifest.json` lists the seeded issues per fixture;
-`evals/README.md` documents the fixture format and the expected swarm flow.
+`evals/manifest.json` lists the seeded issues per language and the negative
+fixtures; `evals/README.md` documents the fixture format and the expected swarm
+flow.
 
 ## Known-detection coverage
 
@@ -62,8 +63,8 @@ An "×" means the category has a detection signature AND a seeded fixture.
   unambiguous. Expected recall on concurrency findings is lower than on dead
   code.
 - **False positives happen** on guards that look redundant but protect against a
-  real threat. See `references/swarm-triage-pitfalls.md` — always verify HIGH+
-  findings against the call chain before applying.
+  real threat. See `references/swarm-triage-pitfalls.md` — always verify
+  high-confidence / RISKY findings against the call chain before applying.
 - **Precision beats recall by design.** The agents prefer 3 high-confidence
   findings over 12 speculative ones. Recall numbers understate what a careful
   human review would find, but precision protects against bad edits. Precision is
@@ -74,6 +75,29 @@ An "×" means the category has a detection signature AND a seeded fixture.
 
 The current committed fixtures and manifest define the v2.0.0 baseline. A change
 that reduces F1 below the baseline without a documented reason should not merge.
+
+## Detection guarantees
+
+The five v2.0.0 behavioural guarantees, with their exact scope and owner:
+
+1. **Performance findings require a measurable basis** — a `performance` finding
+   must state an algorithmic argument or a reproducible measurement; raw speedup
+   claims are rejected. (Correctness.)
+2. **Uncovered silent-failure findings escalate to RISKY** — a swallowed error
+   (empty catch, ignored error) whose path has no test coverage is flagged
+   `override_risk: "RISKY"`. Clarity's `repeated_error_handling` /
+   `error_handling_style` are structural refactors and are NOT covered by this
+   rule. (Correctness.)
+3. **Negative fixtures enforce precision** — clean-code and red-herring fixtures
+   must produce zero findings; `scripts/score.py` reports any finding on one as a
+   false positive.
+4. **Verify-before-apply + correction rate** — the consolidator re-reads every
+   finding with `confidence: "high"` or `override_risk: "RISKY"` against the tree
+   before accepting it, and reports a correction rate (accepted / corrected /
+   dropped).
+5. **Correction feedback loop** — real-world corrections are classified,
+   generalised, reproduced as fixtures, and gated on the score before merging
+   (see `references/corrections.md`).
 
 ## Skill-Use facets (trigger / compliance / boundary)
 

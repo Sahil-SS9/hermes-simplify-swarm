@@ -121,14 +121,16 @@ under a dual objective — fix the reported case AND don't regress anything else
 
 ## ADR-009 — Verify-before-apply and correction-rate
 
-**Decision:** the consolidator re-reads every HIGH+ and RISKY finding against the
-tree (cited `file:line` plus both sides of the call chain) before accepting it,
-and reports a correction rate — how many agent findings were accepted vs
-corrected vs dropped. A high correction rate means the agents over-flagged.
+**Decision:** the consolidator re-reads every finding with `confidence: "high"`
+or `override_risk: "RISKY"` against the tree (cited `file:line` plus both sides
+of the call chain) before accepting it, and reports a correction rate — how many
+agent findings were accepted vs corrected vs dropped. A high correction rate
+means the agents over-flagged.
 
 **Rejected:** trusting agent findings verbatim. Agents pattern-match throw sites
-and miss catch sites inside callees, so an unverified HIGH+ finding is a false
-positive waiting to be applied (see `swarm-triage-pitfalls.md`).
+and miss catch sites inside callees, so an unverified high-confidence / RISKY
+finding is a false positive waiting to be applied (see
+`swarm-triage-pitfalls.md`).
 
 **Basis:** the consolidator is the "user" steering the review, so the number of
 corrective interventions is a quality signal — the same dual metric as

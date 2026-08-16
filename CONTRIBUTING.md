@@ -1,7 +1,9 @@
 # Contributing
 
 Thanks for helping improve Simplify Swarm. Contributions that add detection
-value or harness support are welcome.
+value or improve portable dispatch are welcome. Harness-specific adapters or
+harness names in loadable content are not accepted (see ADR-005 in
+`references/decisions.md`).
 
 ## Ways to contribute
 
@@ -57,7 +59,9 @@ reproduce → gate on the score) is in `references/corrections.md`. In short:
 
 ## Testing requirements
 
-Public changes require proof they don't regress the skill:
+Public changes require proof they don't regress the skill. The five v2.0.0
+detection guarantees and their exact scope are enumerated in `BENCHMARK.md` →
+"Detection guarantees".
 
 1. **Structure** — `python3 scripts/validate.py` must pass (frontmatter, links,
    one-level-deep references, no machine-local paths, pack registration).

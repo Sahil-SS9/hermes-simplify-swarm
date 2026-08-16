@@ -30,15 +30,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Performance-finding discipline** — a `performance` finding must state a
   measurable basis (algorithmic argument or reproducible measurement); raw
   speedup claims are unsafe evidence.
-- **Error-handling coverage escalation** — error-handling findings with no test
-  coverage are flagged `RISKY` (try/catch is the most under-tested construct in
+- **Silent-failure coverage escalation** — a swallowed-error finding with no test
+  coverage is flagged `RISKY` (try/catch is the most under-tested construct in
   agent-generated PRs).
 - **Negative eval fixtures** — clean-code and red-herring fixtures that must
   produce zero findings; `scripts/score.py` now measures precision, not just
   recall.
-- **Verify-before-apply + correction-rate** — the consolidator re-reads HIGH+/
-  RISKY findings against the tree before accepting them and reports a correction
-  rate.
+- **Verify-before-apply + correction-rate** — the consolidator re-reads
+  high-confidence / RISKY findings against the tree before accepting them and
+  reports a correction rate.
 - **Correction feedback loop** — `references/corrections.md` + ADR-008/009 turn
   real-world corrections into gated detection-pattern improvements.
 

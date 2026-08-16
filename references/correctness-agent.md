@@ -122,11 +122,12 @@ Errors that are caught and swallowed, or never handled at all.
 - **`result, _ := ...`**: Return value used but error ignored.
 - **Falsey error checking**: `if (!result) { /* assume error */ }` instead of checking the actual error object.
 
-**Coverage check (mandatory for error handling).** Error-handling code is the
-most consistently under-tested construct in agent-generated PRs — 86% of
-try/catch blocks ship without coverage in Java, 81% in Python
+**Coverage check (mandatory for these silent-failure findings).** Error-handling
+code is the most consistently under-tested construct in agent-generated PRs —
+86% of try/catch blocks ship without coverage in Java, 81% in Python
 ([Agentic PR test coverage](https://arxiv.org/abs/2607.18057)). For every
-error-handling finding, set `has_test_coverage` accurately; if it is `false`,
+silent-failure finding above (empty catch, swallowed error, ignored error), set
+`has_test_coverage` accurately; if it is `false`,
 elevate the finding to `override_risk: "RISKY"`. Changing error handling on an
 untested path is the highest-regression change you can recommend, because there
 is no test safety net if the change is wrong.
