@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [simplify, refactor, code-quality, multi-agent, parallel, cleanup, dead-code, correctness]
-    related_skills: [requesting-code-review, subagent-driven-development, octacon-grill, octacon-arch-review, simplify-code]
+    related_skills: [requesting-code-review, subagent-driven-development, simplify-code]
 ---
 
 # Simplify Swarm
@@ -41,8 +41,9 @@ packs — is recorded in [`references/decisions.md`](references/decisions.md).
 - When code works but feels heavy, repetitive, or fragile
 - Post-AI-generation cleanup (removes slop patterns)
 - User says "simplify", "clean up", "deslop", "tighten up", or "/simplify"
-- **After Hermaguard fixes** — run simplify on the combined diff (original +
-  Hermaguard fixes) to clean up any slop introduced during the fix round
+- **After an automated fix pass** — run simplify on the combined diff (original +
+  the tool's fixes) to clean up slop the fixer introduced (e.g. a security
+  scanner's autofix, an AI pair-programmer's edits)
 
 **Focus modifiers** — narrow the swarm to one or two agents:
 - "simplify focus on safety" → Hygiene only
@@ -248,7 +249,7 @@ End the turn with:
 Apply which tiers? [SAFE / SAFE+CAREFUL / all / none / pick items]
 ```
 
-The ONLY exception is autonomous mode (project config `.kensei/simplify.yaml` with
+The ONLY exception is autonomous mode (project config `.simplify-swarm.yaml` with
 `auto_apply: true`) or the user having pre-authorised application in their
 invocation message (e.g. "simplify and apply everything safe"). Absent one of those,
 presenting the report and continuing to edit in the same turn is a skill violation —
@@ -259,6 +260,11 @@ the report exists so the user can veto before files change.
 Runs only after the approval gate clears. Apply changes in risk-tier order,
 narrating per tier. After each tier: run tests. If tests fail, revert that tier's
 changes and escalate.
+
+The tiers track reversibility: SAFE changes are trivially reversible (pure
+deletions), CAREFUL changes are reversible with test coverage (renames,
+extractions), RISKY changes are behaviour-changing or hard to reverse
+(concurrency, API changes).
 
 **Tier 1 — SAFE (apply first once approved):**
 - Remove unused imports, variables, exports (verified by grep)
@@ -346,7 +352,7 @@ of what was found, applied, and left for the user.
 
 ## Configuration
 
-Optional `.kensei/simplify.yaml` in project root (Hermes):
+Optional `.simplify-swarm.yaml` in project root (Hermes):
 
 ```yaml
 simplify:
@@ -387,10 +393,11 @@ subagents), and other Agent-Skills-compatible platforms.
   the diff surface the reviewer must analyze.
 - **subagent-driven-development** — add simplify-swarm as a post-task step:
   `Implementer → Spec Reviewer → Quality Reviewer → Simplify Swarm → Mark Complete`.
-- **octacon-grill** — when it challenges a coding plan, run simplify-swarm on the
-  implemented code to validate the plan didn't produce unnecessary complexity.
-- **octacon-arch-review** — Correctness's leaky-abstraction findings feed into it.
-  If Correctness flags 3+ leaky-abstraction issues, trigger an architecture review.
+- **A plan challenge / pre-implementation review** — when a coding plan is
+  challenged before implementation, run simplify-swarm on the resulting code to
+  validate that the plan didn't produce unnecessarily complex output.
+- **An architecture review** — Correctness's leaky-abstraction findings feed into
+  it. If Correctness flags 3+ leaky-abstraction issues, trigger one.
 
 ## Common Pitfalls
 
@@ -443,11 +450,11 @@ subagents), and other Agent-Skills-compatible platforms.
 
 11. **Approval gate violation — RISKY tier applied without explicit go-ahead.** The
     approval gate says: present the consolidation report, then STOP. Apply nothing
-    until the user replies. When findings from different reviews overlap (e.g. a
-    hermaguard CRITICAL is the same code change as a simplify-swarm RISKY item),
-    surface the overlap explicitly: "The hermaguard CRITICALs are the same code
-    changes as simplify-swarm RISKY R1/R2/R5. Apply these together?" Don't assume
-    the user sees the connection.
+    until the user replies. When findings from different review tools overlap (e.g.
+    a security scanner's CRITICAL is the same code change as a simplify-swarm RISKY
+    item), surface the overlap explicitly: "The scanner's CRITICALs are the same
+    code changes as simplify-swarm RISKY R1/R2/R5. Apply these together?" Don't
+    assume the user sees the connection.
 
 12. **Severity inflation from pattern matching.** Swarms inflate severity on narrow
     `except` clauses, missing guards in callee internals. Before accepting any HIGH+

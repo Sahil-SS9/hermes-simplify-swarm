@@ -148,7 +148,7 @@ performance`). Dry run: "simplify but don't change anything".
 
 ## Configuration
 
-Optional `.kensei/simplify.yaml` in your project root:
+Optional `.simplify-swarm.yaml` in your project root:
 
 ```yaml
 simplify:

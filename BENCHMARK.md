@@ -19,8 +19,8 @@ Two complementary signals:
    approval gate? This is reviewed against the `SKILL.md` Verification Checklist.
 
 This follows the paired-trajectory and formal-verification-plus-trajectory-review
-patterns in the KenseiAgent research wiki (`skillaudit`, `agentlens`): a patch to
-the skill is accepted only if it improves or preserves the deterministic score.
+patterns (SkillAudit, AgentLens): a patch to the skill is accepted only if it
+improves or preserves the deterministic score.
 
 ## Running the eval
 

@@ -41,9 +41,8 @@ API changes).
 SAFE — is applied until the user answers.
 
 **Rejected:** auto-applying SAFE after showing the report (the pre-v1.3.0
-behaviour). The 2026-05-28 incident where work landed without a tracked task
-proved the bypass risk: a report presented and immediately acted on in the same
-turn gives the user no real veto window.
+behaviour). A report presented and immediately acted on in the same turn gives
+the user no real veto window — work can land without being seen or tracked.
 
 **Basis:** the report exists so the user can veto before files change. Explicit
 pre-authorisation ("apply everything safe") and `auto_apply: true` remain the

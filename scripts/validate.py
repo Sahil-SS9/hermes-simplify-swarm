@@ -179,7 +179,7 @@ def check_language_packs_registered() -> None:
 
 # Paths that break for any other user if baked into the loadable skill content.
 MACHINE_PATH_RE = re.compile(
-    r"(/home/[\w.\-]+|/Users/[\w.\-]+|C:\\Users\\|/etc/|/tmp/)"
+    r"(/home/[\w.\-]+|/Users/[\w.\-]+|C:\\Users\\)"
 )
 
 

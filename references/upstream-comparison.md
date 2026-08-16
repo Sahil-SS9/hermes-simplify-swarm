@@ -39,7 +39,7 @@ and the upstream Hermes Agent `simplify-code` skill (merged #41691, 2026-06-07).
 6. **Silent failure detection** — Empty catch, ignored errors, propagation gaps.
 7. **Structured JSON output** — Typed schema per agent vs freeform.
 8. **Chesterton's Fence** — Mandatory git blame before removal.
-9. **Config file** — Project-level tuning (.kensei/simplify.yaml).
+9. **Config file** — Project-level tuning (.simplify-swarm.yaml).
 10. **Integration matrix** — How it plugs into requesting-code-review, subagent-driven-development, etc.
 
 ## Focused Enhancement PR (Submitted to upstream #41691)

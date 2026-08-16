@@ -31,6 +31,21 @@ across sessions and evade detection).
   violations (malformed frontmatter, broken links, mutating subagent tools) and
   directive-injection patterns before merge.
 
+## Honest limits of static scanning
+
+`scripts/validate.py`'s directive scan is **static pattern matching** — a floor,
+not a proof. Adaptive obfuscation defeats static scanners at high rates
+([SkillCloak](https://arxiv.org/abs/2607.02357)), so the primary enforcement is
+not the regex but the deterministic, out-of-model controls:
+
+- **Read-only subagents** (no Write/Edit tools) — least privilege, enforced by
+  the harness, not by an instruction the model might ignore.
+- **Human approval gate** — no tier applies without a human in the loop.
+
+This is the out-of-band defense principle: enforce security *outside* the model
+with a deterministic policy, rather than relying on the model to refuse
+([out-of-band prompt injection defenses](https://arxiv.org/abs/2606.26479)).
+
 ## Reporting a vulnerability
 
 Open a private issue or email the maintainer (see `README.md`). Do not open a

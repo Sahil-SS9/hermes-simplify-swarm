@@ -26,10 +26,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`CONTRIBUTING.md`** and this changelog.
 - **GitHub Actions CI** (`.github/workflows/validate.yml`) — runs `validate.py`
   and the eval harness on every push and PR.
+- **`SECURITY.md`** threat model and a directive-injection scan in `validate.py`;
+  untrusted-code rule and trajectory-slop detection in the agent prompts;
+  **`references/decisions.md`** architecture decision records.
 
 ### Changed
 - `SKILL.md` restructured for cross-platform portability (Agent Skills standard).
 - Language detectors moved from inline tables to `references/language-packs/`.
+- Config path renamed `.kensei/simplify.yaml` → `.simplify-swarm.yaml`.
+- Internal tool/skill references sanitized; the automated-fix-pass trigger no
+  longer names a specific internal tool.
+- Verification ladder + named terminal states (loop-specification pattern).
 - README overhauled: badges, table of contents, architecture diagram,
   simplify-code comparison, approval-gate behaviour, cross-platform install.
 
@@ -47,7 +54,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `references/swarm-triage-pitfalls.md` — severity-inflation patterns and a user
   triage workflow.
 - `references/upstream-comparison.md` — the 11-implementation research basis.
-- "After Hermaguard fixes" trigger, untracked-files exception, and multi-agent
+- automated-fix-pass trigger, untracked-files exception, and multi-agent
   consensus elevation merge rule.
 - Pitfalls: `find -path` vs `Path.glob` depth mismatch, approval-gate violation,
   severity inflation.
