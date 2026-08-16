@@ -1,21 +1,16 @@
 ---
 name: simplify-swarm
-description: Use after writing or modifying code to simplify it with three parallel read-only subagents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
+description: Use after writing or modifying code to simplify it with three parallel read-only agents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
 version: 2.0.0
-author: Sahil Saghir (Sahil-SS9), Hermes Agent
+author: Sahil Saghir (Sahil-SS9)
 license: MIT
-platforms: [linux, macos, windows]
-metadata:
-  hermes:
-    tags: [simplify, refactor, code-quality, multi-agent, parallel, cleanup, dead-code, correctness]
-    related_skills: [requesting-code-review, subagent-driven-development, simplify-code]
 ---
 
 # Simplify Swarm
 
 ## Overview
 
-Multi-agent code simplification. Three specialist sub-agents run in parallel over
+Multi-agent code simplification. Three specialist agents run in parallel over
 the same diff, each focused on a distinct concern. A consolidator merges their
 findings, de-duplicates, and applies changes in risk-tier order: SAFE → CAREFUL
 → RISKY.
@@ -27,12 +22,11 @@ catches more with less context-burn per agent.
 **Core principle:** fresh eyes per concern. Analyze first (read-only), consolidate,
 then apply. Never edit during the analysis phase.
 
-**Platform-neutral:** the swarm pattern and the three agent definitions are
-portable. Only the *dispatch* step is platform-specific — see
-[`PLATFORMS.md`](PLATFORMS.md) for Hermes, Claude Code, and other platforms.
-
-Design rationale — why three agents, why risk tiers, why read-only, why language
-packs — is recorded in [`references/decisions.md`](references/decisions.md).
+**Harness-agnostic.** The swarm pattern, the three agent definitions, and the
+language packs are independent of any specific agent harness or model. They run
+anywhere that can spawn parallel read-only workers and collect structured JSON;
+the dispatch step simply maps to your harness's own parallel-worker mechanism.
+Design rationale is recorded in [`references/decisions.md`](references/decisions.md).
 
 ## When to Use
 
@@ -93,14 +87,13 @@ content."
 
 ## The Three Agents
 
-| Agent | Concern | Risk tier | Prompt (Hermes) | Subagent (Claude Code) |
-|-------|---------|-----------|-----------------|------------------------|
-| **Hygiene** | Dead code, AI slop, redundant abstractions, stale state, utility discovery | SAFE | [`references/hygiene-agent.md`](references/hygiene-agent.md) | [`subagents/hygiene.md`](subagents/hygiene.md) |
-| **Clarity** | Duplication, naming, structure, consistency, comments | CAREFUL | [`references/clarity-agent.md`](references/clarity-agent.md) | [`subagents/clarity.md`](subagents/clarity.md) |
-| **Correctness** | N+1, memory leaks, concurrency, leaky abstractions, silent failures, performance | RISKY | [`references/correctness-agent.md`](references/correctness-agent.md) | [`subagents/correctness.md`](subagents/correctness.md) |
+| Agent | Concern | Risk tier | Definition |
+|-------|---------|-----------|------------|
+| **Hygiene** | Dead code, AI slop, redundant abstractions, stale state, utility discovery | SAFE | [`references/hygiene-agent.md`](references/hygiene-agent.md) |
+| **Clarity** | Duplication, naming, structure, consistency, comments | CAREFUL | [`references/clarity-agent.md`](references/clarity-agent.md) |
+| **Correctness** | N+1, memory leaks, concurrency, leaky abstractions, silent failures, performance | RISKY | [`references/correctness-agent.md`](references/correctness-agent.md) |
 
-Each agent is read-only and returns structured JSON. On Claude Code the subagent
-`tools` field omits Write/Edit, so read-only is enforced by construction.
+Each agent is read-only and returns structured JSON.
 
 ## Supported Languages
 
@@ -147,40 +140,28 @@ If the user specified explicit files or directories, use those instead.
 
 ### Step 2 — Parallel Dispatch
 
-Dispatch all three agents **simultaneously**. Each agent receives the file list,
-the git diff, and its specialized prompt. Agents are READ-ONLY — they analyze and
-report, they do NOT edit.
+Dispatch all three agents **simultaneously** — one worker per agent definition.
+Each worker receives the file list, the git diff, and its prompt. Agents are
+READ-ONLY — they analyze and report, they do NOT edit.
 
-- **Hermes (default):** use `delegate_task` with the `tasks` array. Inject each
-  agent's `references/<x>-agent.md` content plus the relevant
-  `references/language-packs/<lang>.md` content into that agent's context.
-- **Claude Code:** spawn the three `subagents/*.md` via the `Task` tool in
-  parallel (they are read-only by construction).
-- **Other platforms:** see [`PLATFORMS.md`](PLATFORMS.md).
+Use whatever parallel-worker mechanism your harness provides. For each of the
+three agents:
 
-Hermes dispatch shape:
+1. Inject `references/<x>-agent.md` (the prompt) plus the relevant
+   `references/language-packs/<lang>.md` into that worker's context.
+2. Restrict the worker to read-only tools where your harness allows tool
+   restriction.
+3. Collect the worker's structured JSON report.
 
-```python
-delegate_task(
-    tasks=[
-        {
-            "goal": "Hygiene agent: find dead code, AI slop, redundant abstractions, stale state, utility opportunities.",
-            "context": "<file_list>...</file_list>\n<git_diff>...</git_diff>\n<instructions>references/hygiene-agent.md</instructions>\n<language_pack>references/language-packs/typescript.md</language_pack>",
-            "toolsets": ["terminal", "file"],
-            "role": "leaf",
-        },
-        { "goal": "Clarity agent: find duplication, naming, structure, consistency issues.", "context": "...\n<instructions>references/clarity-agent.md</instructions>..." },
-        { "goal": "Correctness agent: find N+1, leaks, concurrency, silent failures.", "context": "...\n<instructions>references/correctness-agent.md</instructions>..." },
-    ]
-)
-```
+The three workers run in parallel over the same diff and do not communicate with
+each other.
 
-**Before dispatching:** read the three agent reference files (and the relevant
-language packs) so their content can be injected into each agent's context.
+**Before dispatching:** read the three agent definitions (and the relevant
+language packs) so their content can be injected into each worker's context.
 
-**Progress visibility (required):** `delegate_task` blocks until all agents return —
-typically 2–5 minutes with no intermediate output. Never leave the user staring at
-silence. Immediately before dispatch, print a status block:
+**Progress visibility (required):** the dispatch blocks until all agents return —
+typically 2–5 minutes with no intermediate output. Never leave the user staring
+at silence. Immediately before dispatch, print a status block:
 
 ```
 Dispatching 3 agents in parallel over {N} files ({diff size} diff):
@@ -199,7 +180,7 @@ in context is scoped to one file at a time to avoid context overflow.
 ### Step 3 — Consolidation
 
 When all three agents return, merge their findings into a single change plan. Each
-agent returns structured JSON (see the agent reference files for the output schema).
+agent returns structured JSON (see the agent definitions for the output schema).
 
 **Merge rules:**
 
@@ -352,7 +333,7 @@ of what was found, applied, and left for the user.
 
 ## Configuration
 
-Optional `.simplify-swarm.yaml` in project root (Hermes):
+Optional `.simplify-swarm.yaml` in project root:
 
 ```yaml
 simplify:
@@ -381,23 +362,17 @@ simplify:
     silent_failures: true
 ```
 
-## Platforms
+## Integration with Other Workflows
 
-Dispatch differs per platform; the swarm pattern and agent definitions are shared.
-See [`PLATFORMS.md`](PLATFORMS.md) for Hermes (default), Claude Code (native
-subagents), and other Agent-Skills-compatible platforms.
-
-## Integration with Other Skills
-
-- **requesting-code-review** — run simplify-swarm BEFORE it. Simplification reduces
-  the diff surface the reviewer must analyze.
-- **subagent-driven-development** — add simplify-swarm as a post-task step:
-  `Implementer → Spec Reviewer → Quality Reviewer → Simplify Swarm → Mark Complete`.
-- **A plan challenge / pre-implementation review** — when a coding plan is
-  challenged before implementation, run simplify-swarm on the resulting code to
-  validate that the plan didn't produce unnecessarily complex output.
-- **An architecture review** — Correctness's leaky-abstraction findings feed into
-  it. If Correctness flags 3+ leaky-abstraction issues, trigger one.
+- **Before a code review** — run simplify-swarm first. Simplification reduces the
+  diff surface the reviewer must analyze, so the reviewer sees cleaner code.
+- **As a post-task step** in a multi-step workflow — add simplify-swarm before
+  marking work complete (implement → review → simplify → done).
+- **After a plan challenge** — when a coding plan is challenged before
+  implementation, run simplify-swarm on the resulting code to validate the plan
+  didn't produce unnecessarily complex output.
+- **Before an architecture review** — Correctness's leaky-abstraction findings
+  feed into it. If Correctness flags 3+ leaky-abstraction issues, trigger one.
 
 ## Common Pitfalls
 
@@ -442,11 +417,8 @@ subagents), and other Agent-Skills-compatible platforms.
     shell `find -path "*/name/SKILL.md"` to Python `Path.glob("*/name/SKILL.md")`:
     `find -path` uses fnmatch where `*` matches across slashes (any directory depth).
     `Path.glob`'s `*` matches exactly ONE directory component. They are NOT
-    equivalent. A skill at `skills/devops/governance/SKILL.md` (depth 3) is found by
-    `find -path "*/governance/SKILL.md"` but MISSED by `glob("*/governance/SKILL.md")`.
-    The correct Python equivalent is `glob("**/name/SKILL.md")` — `**` matches any
-    number of directory components including zero. Always verify with at least one
-    skill at each depth level before shipping the rewrite.
+    equivalent. The correct Python equivalent is `glob("**/name/SKILL.md")` — `**`
+    matches any number of directory components including zero.
 
 11. **Approval gate violation — RISKY tier applied without explicit go-ahead.** The
     approval gate says: present the consolidation report, then STOP. Apply nothing

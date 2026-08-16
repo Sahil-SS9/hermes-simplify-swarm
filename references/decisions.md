@@ -55,21 +55,26 @@ escape hatches.
 **Rejected:** agents that edit directly — they conflict with each other and with
 the consolidation step.
 
-**Basis:** fresh eyes per concern; apply-once after merge. On Claude Code this is
-enforced by tool restriction (no Write/Edit).
+**Basis:** fresh eyes per concern; apply-once after merge. Read-only is enforced
+by instruction (JSON-only output contract) and, where the harness allows it, tool
+restriction.
 
-## ADR-005 — Platform-neutral core, platform-specific dispatch
+## ADR-005 — Fully harness-agnostic
 
-**Decision:** the swarm pattern and agent definitions are portable; only dispatch
-is platform-specific (`PLATFORMS.md`).
+**Decision:** the swarm pattern, agent definitions, and language packs are
+independent of any specific harness. Dispatch is described generically ("spawn
+three parallel read-only workers") and maps to whatever parallel-worker mechanism
+the user's harness provides.
 
 **Rejected:**
-- *Hermes-only* — limits the skill's reach and the pool of contributors.
-- *Fully generic* — would lose the precision of `delegate_task` on Hermes and
-  `Task`-with-subagents on Claude Code.
+- *Coupling to one harness's dispatch primitive* — limits reach and bakes
+  harness-specific tooling into what should be a portable pattern.
+- *Shipping per-harness adaptor files* — adds maintenance surface and ties the
+  repo to specific harnesses' schemas.
 
-**Basis:** the Agent Skills standard makes `SKILL.md` portable; the dispatch
-adapter keeps each platform's native primitive sharp.
+**Basis:** the Agent Skills standard makes the skill portable; the three agent
+definitions are self-contained prompts with a JSON contract, so any harness that
+can spawn parallel workers and collect JSON can run the swarm.
 
 ## ADR-006 — Language packs, one level deep
 

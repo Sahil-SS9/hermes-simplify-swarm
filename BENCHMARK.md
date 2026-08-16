@@ -25,7 +25,7 @@ improves or preserves the deterministic score.
 ## Running the eval
 
 ```bash
-# Structural validation (frontmatter, links, read-only subagents, pack registration)
+# Structural validation (frontmatter, links, one-level-deep references, pack registration)
 python3 scripts/validate.py
 
 # Score a findings report against the seeded-issue manifest

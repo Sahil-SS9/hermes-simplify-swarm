@@ -46,7 +46,7 @@ Scan for and report:
 
 - **Mixed patterns in the same file**: Some functions use `function` keyword, others use arrow functions. Some use early returns, others use nested if/else. Some use async/await, others use `.then()`.
 - **Inconsistent import style**: Some imports use destructuring, others use namespace. Some have extensions, others don't.
-- **Broken project conventions**: If CLAUDE.md says "prefer function declarations" and the code uses arrow functions, flag it.
+- **Broken project conventions**: If the project's convention file says "prefer function declarations" and the code uses arrow functions, flag it.
 - **Mixed error handling styles**: Some functions throw, others return null, others return Result types.
 
 ### 5. Comment Quality

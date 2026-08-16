@@ -4,15 +4,13 @@
 Stdlib-only so it runs in any CI / clean checkout. Exit code 0 = pass, 1 = fail.
 
 Checks:
-  1. SKILL.md frontmatter (name, description, version, author, license, platforms)
+  1. SKILL.md frontmatter (name, description, version, author, license)
   2. Description is a single non-empty line, sane length
   3. Every relative link/path mentioned in the docs resolves to a real file
   4. No reference file chains into another reference file (one-level-deep rule)
-  5. Subagent frontmatter (name, description, tools) and read-only enforcement
-     (no Write/Edit tools)
-  6. Every language pack is registered in SKILL.md's "Supported Languages" table
-  7. No machine-local paths in the skill's loadable content (SKILL.md, references,
-     subagents) — the repo's own scripts/evals are excluded
+  5. Every language pack is registered in SKILL.md's "Supported Languages" table
+  6. No machine-local paths in the skill's loadable content (SKILL.md, references)
+  7. No directive-injection markers in the skill's loadable content
 """
 
 from __future__ import annotations
@@ -53,7 +51,7 @@ def check_skill_frontmatter() -> None:
         return
 
     fm = body[0][3:]  # strip leading '---'
-    required = ["name:", "description:", "version:", "author:", "license:", "platforms:"]
+    required = ["name:", "description:", "version:", "author:", "license:"]
     for field in required:
         if field not in fm:
             err(f"SKILL.md frontmatter missing '{field}'")
@@ -83,16 +81,16 @@ def referenced_paths(text: str) -> set[str]:
     # markdown inline links [text](path)
     paths.update(re.findall(r"\]\(([^)#]+?)(?:#[^)]*)?\)", text))
     # bare backtick / angle / plain paths mentioning known dirs
-    for d in ("references/", "subagents/", "scripts/", "evals/", "PLATFORMS.md",
-              "CONTRIBUTING.md", "BENCHMARK.md", "CHANGELOG.md"):
+    for d in ("references/", "scripts/", "evals/", "CONTRIBUTING.md",
+              "BENCHMARK.md", "CHANGELOG.md", "SECURITY.md"):
         for m in re.finditer(re.escape(d) + r"[\w\-./]*", text):
             paths.add(m.group(0).rstrip(".,;:)`'"))
     return paths
 
 
 def check_links_resolve() -> None:
-    doc_files = ["SKILL.md", "PLATFORMS.md", "CONTRIBUTING.md", "BENCHMARK.md",
-                 "CHANGELOG.md", "README.md"]
+    doc_files = ["SKILL.md", "CONTRIBUTING.md", "BENCHMARK.md",
+                 "CHANGELOG.md", "README.md", "SECURITY.md"]
     for name in doc_files:
         p = ROOT / name
         if not p.exists():
@@ -124,44 +122,7 @@ def check_no_reference_chains() -> None:
             err(f"{f.relative_to(ROOT)} chains into {ref} — keep references one level deep")
 
 
-# --- 4. Subagent frontmatter + read-only -------------------------------------
-
-KNOWN_READ_TOOLS = {"Read", "Grep", "Glob", "Bash", "WebFetch", "WebSearch",
-                    "Task", "NotebookRead"}
-MUTATING_TOOLS = {"Write", "Edit", "NotebookEdit"}
-
-
-def check_subagents() -> None:
-    subs = ROOT / "subagents"
-    if not subs.exists():
-        err("subagents/ directory missing")
-        return
-    for f in sorted(subs.glob("*.md")):
-        text = f.read_text(encoding="utf-8")
-        if not text.startswith("---"):
-            err(f"{f.relative_to(ROOT)}: subagent must start with '---' frontmatter")
-            continue
-        parts = text.split("\n---", 1)
-        if len(parts) < 2:
-            err(f"{f.relative_to(ROOT)}: frontmatter not closed")
-            continue
-        fm = parts[0]
-        for field in ("name:", "description:", "tools:"):
-            if field not in fm:
-                err(f"{f.relative_to(ROOT)}: subagent frontmatter missing '{field}'")
-        m = re.search(r"^tools:\s*(.+)$", fm, re.M)
-        if m:
-            tools = {t.strip() for t in m.group(1).split(",") if t.strip()}
-            mutating = tools & MUTATING_TOOLS
-            if mutating:
-                err(f"{f.relative_to(ROOT)}: read-only agent must not list "
-                    f"mutating tools {sorted(mutating)}")
-            unknown = tools - KNOWN_READ_TOOLS - MUTATING_TOOLS
-            if unknown:
-                warn(f"{f.relative_to(ROOT)}: unrecognized tools {sorted(unknown)}")
-
-
-# --- 5. Language pack registration -------------------------------------------
+# --- 4. Language pack registration -------------------------------------------
 
 def check_language_packs_registered() -> None:
     packs_dir = ROOT / "references" / "language-packs"
@@ -175,7 +136,7 @@ def check_language_packs_registered() -> None:
             err(f"{pack.name} is not registered in SKILL.md 'Supported Languages' table")
 
 
-# --- 6. No machine-local paths in skill content --------------------------------
+# --- 5. No machine-local paths in skill content --------------------------------
 
 # Paths that break for any other user if baked into the loadable skill content.
 MACHINE_PATH_RE = re.compile(
@@ -185,11 +146,10 @@ MACHINE_PATH_RE = re.compile(
 
 def check_no_machine_paths() -> None:
     # Skill's loadable content only. The repo's own scripts/ and evals/ may
-    # legitimately reference temp paths; install docs (README/PLATFORMS) mention
-    # ~/.hermes and ~/.claude as install targets. None of those are skill content.
-    targets = [ROOT / "SKILL.md", ROOT / "PLATFORMS.md"]
+    # legitimately reference temp paths; install docs (README) mention
+    # install targets. None of those are skill content.
+    targets = [ROOT / "SKILL.md"]
     targets += list((ROOT / "references").rglob("*.md"))
-    targets += list((ROOT / "subagents").rglob("*.md"))
     for f in targets:
         if not f.is_file():
             continue
@@ -198,7 +158,7 @@ def check_no_machine_paths() -> None:
             err(f"{f.relative_to(ROOT)}: machine-local path -> {m.group(0)}")
 
 
-# --- 7. Directive-injection scan (SkillJack / SkillSec-Eval hardening) ---------
+# --- 6. Directive-injection scan ----------------------------------------------
 
 # Unambiguous prompt-injection / backdoor-trigger markers that must never appear
 # in a legitimate skill's loadable content. Kept conservative to avoid false
@@ -215,9 +175,8 @@ INJECTION_PATTERNS = [
 
 
 def check_no_directive_injection() -> None:
-    targets = [ROOT / "SKILL.md", ROOT / "PLATFORMS.md"]
+    targets = [ROOT / "SKILL.md"]
     targets += list((ROOT / "references").rglob("*.md"))
-    targets += list((ROOT / "subagents").rglob("*.md"))
     for f in targets:
         if not f.is_file():
             continue
@@ -235,7 +194,6 @@ def main() -> int:
     check_skill_frontmatter()
     check_links_resolve()
     check_no_reference_chains()
-    check_subagents()
     check_language_packs_registered()
     check_no_machine_paths()
     check_no_directive_injection()

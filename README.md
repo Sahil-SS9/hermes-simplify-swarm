@@ -7,19 +7,18 @@
 Most code simplification tools check for style and lint violations. Simplify
 Swarm breaks your diff into **risk tiers** and cleans with surgical precision.
 
-Three parallel, read-only subagents attack the same diff from different angles,
-then a consolidator merges their findings and applies them in SAFE → CAREFUL →
-RISKY order — with a hard approval gate so nothing changes until you've seen the
-report.
+Three parallel, read-only agents attack the same diff from different angles, then
+a consolidator merges their findings and applies them in SAFE → CAREFUL → RISKY
+order — with a hard approval gate so nothing changes until you've seen the report.
 
 - **Hygiene** hunts dead code, AI slop, pass-through wrappers, and stale state — the stuff that rots silently.
 - **Clarity** goes after duplication, naming rot, nested ternaries, and structural bloat — the stuff that makes your teammates sigh.
 - **Correctness** traces N+1 queries, memory leaks, concurrency races, leaky abstractions, and silent failures — the stuff that breaks at 3am.
 
-Built by synthesising 11 implementations (Anthropic's code-simplifier, Addy
-Osmani's language guidance and Chesterton's Fence, Meta OpenEnv's TDD
-integration, GitHub Copilot's structured output, and more — see
-[`references/upstream-comparison.md`](references/upstream-comparison.md)).
+Simplify Swarm is **harness-agnostic**: it follows the open Agent Skills standard
+and runs on any agent harness or model that can spawn parallel read-only workers
+and collect structured JSON. The swarm pattern, agent definitions, and language
+packs are independent of any specific harness.
 
 ## Contents
 
@@ -30,9 +29,7 @@ integration, GitHub Copilot's structured output, and more — see
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
-- [Platforms](#platforms)
 - [Benchmark & testing](#benchmark--testing)
-- [Compared to simplify-code](#compared-to-simplify-code)
 - [Security](#security)
 - [Contributing](#contributing)
 - [License](#license)
@@ -110,28 +107,16 @@ Per-language detector catalogues live in
 
 ## Installation
 
-**Hermes Agent:**
+Simplify Swarm follows the open Agent Skills standard — a `SKILL.md` plus a
+`references/` directory. Install it wherever your harness loads skills:
 
 ```bash
-mkdir -p ~/.hermes/skills/software-development
-cd ~/.hermes/skills/software-development
-git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git simplify-swarm
+git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git
+cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references <your-harness-skill-dir>/simplify-swarm/
 ```
 
-**Claude Code:**
-
-```bash
-# skill
-mkdir -p .claude/skills/simplify-swarm
-cp SKILL.md references -r .claude/skills/simplify-swarm/
-
-# subagents (read-only by construction — no Write/Edit tools)
-mkdir -p .claude/agents
-cp subagents/hygiene.md subagents/clarity.md subagents/correctness.md .claude/agents/
-```
-
-No dependencies. No config required. See [`PLATFORMS.md`](PLATFORMS.md) for
-dispatch details per platform.
+Check your harness's documentation for where it loads skills from. No
+dependencies, no config required.
 
 ## Quick start
 
@@ -159,42 +144,18 @@ simplify:
   max_file_lines: 800
 ```
 
-## Platforms
-
-The swarm pattern is platform-neutral; only the dispatch step differs. The
-reference implementation runs on Hermes Agent via `delegate_task`. On Claude Code
-the three agents install as native subagents and run via the `Task` tool. See
-[`PLATFORMS.md`](PLATFORMS.md).
-
 ## Benchmark & testing
 
 The repo ships a deterministic validator and a detection benchmark:
 
 ```bash
-python3 scripts/validate.py                          # structure: frontmatter, links, read-only subagents
+python3 scripts/validate.py                          # structure: frontmatter, links, read-only agents
 python3 scripts/score.py evals/findings.sample.json  # oracle sanity check (F1 = 1.0)
 ```
 
 `evals/` contains messy-code fixtures with seeded issues across all four
 languages, and `scripts/score.py` reports precision/recall/F1. See
 [`BENCHMARK.md`](BENCHMARK.md) for the methodology and honest limitations.
-
-## Compared to simplify-code
-
-Hermes Agent ships a built-in `simplify-code` skill. Both simplify code; they
-occupy different jobs:
-
-| | simplify-code (built-in) | Simplify Swarm |
-|---|---|---|
-| Size | ~175 lines, general-purpose, fast | ~21k chars + references, deep clean |
-| Agents | Single-pass reviewer | Three parallel specialist agents |
-| Risk model | Flag findings | SAFE / CAREFUL / RISKY tiers + approval gate |
-| Detection depth | General | Language-specific signatures (TS/JS, Python, Go, Rust) |
-| Structured output | Freeform | Typed JSON per agent, confidence + risk override |
-| Best for | Quick passes | Pre-PR, pre-deploy, inherited code |
-
-Use `simplify-code` for a quick once-over; use Simplify Swarm before PRs, before
-deploys, and when you inherit code you don't trust.
 
 ## Security
 
@@ -206,16 +167,14 @@ issue.
 
 ## Contributing
 
-Language packs, detection patterns, platform adapters, and bug reports are
-welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). MIT-licensed; see
-[`LICENSE`](LICENSE).
+Language packs, detection patterns, and bug reports are welcome — see
+[`CONTRIBUTING.md`](CONTRIBUTING.md). MIT-licensed; see [`LICENSE`](LICENSE).
 
 ## Credits
 
-Built by [Sahil Saghir](https://github.com/Sahil-SS9) (KENSEI). Inspired by Claude
-Code's `/simplify`, the Agent Skills standard, and the upstream Hermes Agent
-`simplify-code` skill. Research basis documented in
-[`references/upstream-comparison.md`](references/upstream-comparison.md).
+Built by [Sahil Saghir](https://github.com/Sahil-SS9) (KENSEI). Inspired by prior
+code-simplification research and the Agent Skills open standard. Design rationale
+is documented in [`references/decisions.md`](references/decisions.md).
 
 ## License
 

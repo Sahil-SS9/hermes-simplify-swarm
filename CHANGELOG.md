@@ -12,14 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lock-guard-across-`.await`, `#[allow(...)]` suppression hiding.
 - **Language packs** for TypeScript/JavaScript, Python, and Go, consolidated from
   the inline detectors into a single `references/language-packs/` catalogue.
-- **Claude Code subagents** (`subagents/hygiene.md`, `subagents/clarity.md`,
-  `subagents/correctness.md`) — native subagent definitions, read-only by
-  construction (no Write/Edit tools).
-- **`PLATFORMS.md`** — dispatch adapters for Hermes (default), Claude Code, and
-  other Agent-Skills-compatible platforms.
+- **Harness-agnostic design** — the swarm pattern, three agent definitions, and
+  language packs run on any harness that can spawn parallel read-only workers and
+  collect structured JSON; dispatch maps to the harness's own worker mechanism.
 - **`scripts/validate.py`** — deterministic validator (frontmatter, reference-link
-  resolution, one-level-deep reference check, read-only subagent check, no
-  machine-local paths, language-pack registration).
+  resolution, one-level-deep reference check, no machine-local paths,
+  language-pack registration, directive-injection scan).
 - **Eval harness** — `evals/` fixtures (TS/Python/Go/Rust) with seeded issues and
   a manifest, plus `scripts/score.py` for precision/recall scoring.
 - **`BENCHMARK.md`** — evaluation methodology and known-detection coverage.
@@ -53,7 +51,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and degradation-fallback patterns.
 - `references/swarm-triage-pitfalls.md` — severity-inflation patterns and a user
   triage workflow.
-- `references/upstream-comparison.md` — the 11-implementation research basis.
 - automated-fix-pass trigger, untracked-files exception, and multi-agent
   consensus elevation merge rule.
 - Pitfalls: `find -path` vs `Path.glob` depth mismatch, approval-gate violation,

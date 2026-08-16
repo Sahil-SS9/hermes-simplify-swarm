@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping improve Simplify Swarm. Contributions that add detection
-value or platform support are welcome.
+value or harness support are welcome.
 
 ## Ways to contribute
 
@@ -10,9 +10,7 @@ value or platform support are welcome.
    agent or language.
 3. **Fix a false positive** — report or patch a pattern that fires when it
    shouldn't (see `references/swarm-triage-pitfalls.md` for the known classes).
-4. **Add a platform dispatch adapter** — port the swarm to a new agent harness in
-   `PLATFORMS.md`.
-5. **Bug reports** — open an issue with the finding ID, file, and what the swarm
+4. **Bug reports** — open an issue with the finding ID, file, and what the swarm
    got wrong.
 
 ## Adding a language pack
@@ -40,25 +38,25 @@ carries the concrete signature).
 Follow the output contract: every finding needs `id`, `file`, `line`, `category`,
 `subcategory`, `description`, `current_code`, `suggested_change`, `confidence`,
 and `override_risk`. Do not add fields without updating the JSON schema in the
-agent prompt AND the subagent file (`subagents/*.md`) — the two must stay in sync.
+agent definition (`references/<x>-agent.md`).
 
 ## Testing requirements
 
 Public changes require proof they don't regress the skill:
 
 1. **Structure** — `python3 scripts/validate.py` must pass (frontmatter, links,
-   read-only subagents, no machine-local paths, pack registration).
+   one-level-deep references, no machine-local paths, pack registration).
 2. **Behaviour** — if you change detection logic, add or update an eval fixture
    and show `scripts/score.py` precision/recall did not regress.
-3. **Dispatch** — if you touch `PLATFORMS.md` or `subagents/*.md`, verify the
-   subagents still load on Claude Code (`claude` must parse the frontmatter and
-   the body) and that `delegate_task` still runs the three agents on Hermes.
+3. **Harness behaviour** — the agent definitions are harness-agnostic. If you
+   change a dispatch-related instruction, confirm the three agents still run
+   read-only and return valid JSON on the harness you test with.
 
 ## PR checklist
 
 - [ ] `python3 scripts/validate.py` passes
 - [ ] New language pack is registered in `SKILL.md`
-- [ ] New detection pattern is added to BOTH the agent prompt and the subagent file
+- [ ] New detection pattern is added to the agent definition (`references/<x>-agent.md`)
 - [ ] Eval fixture + manifest updated, `scripts/score.py` does not regress
 - [ ] `CHANGELOG.md` entry under `[Unreleased]`
 - [ ] No machine-local paths, no secrets, no private-infrastructure references
