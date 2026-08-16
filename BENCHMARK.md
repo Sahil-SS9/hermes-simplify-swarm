@@ -85,9 +85,12 @@ The five v2.0.0 behavioural guarantees, with their exact scope and owner:
    claims are rejected. (Correctness.)
 2. **Uncovered silent-failure findings escalate to RISKY** — a swallowed error
    (empty catch, ignored error) whose path has no test coverage is flagged
-   `override_risk: "RISKY"`. Clarity's `repeated_error_handling` /
-   `error_handling_style` are structural refactors and are NOT covered by this
-   rule. (Correctness.)
+   `override_risk: "RISKY"`. Clarity's error-handling findings are tiered
+   separately: `repeated_error_handling` (semantics-preserving extraction) is
+   CAREFUL, `error_handling_style` (mixed throw/null/Result) is observation-
+   only, and any proposed throw/null/Result contract change is
+   `override_risk: "RISKY"` or routed through Correctness. (Correctness +
+   Clarity.)
 3. **Negative fixtures enforce precision** — clean-code and red-herring fixtures
    must produce zero findings; `scripts/score.py` reports any finding on one as a
    false positive.
