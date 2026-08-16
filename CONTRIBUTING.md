@@ -40,6 +40,21 @@ Follow the output contract: every finding needs `id`, `file`, `line`, `category`
 and `override_risk`. Do not add fields without updating the JSON schema in the
 agent definition (`references/<x>-agent.md`).
 
+## Learning from corrections
+
+The highest-value contribution is a correction: a real false positive, false
+negative, wrong-tier call, or failed fix. The full loop (classify → generalise →
+reproduce → gate on the score) is in `references/corrections.md`. In short:
+
+1. Open an issue/PR with the finding ID, file:line, what the swarm said, what was
+   actually correct, and why it was wrong.
+2. Turn it into a detection rule, not a one-off ("don't flag `typeof x` as slop
+   when `x` is `unknown`", not "don't flag line 42").
+3. Reproduce it as an eval fixture (a red-herring fixture for a false positive; a
+   seeded issue for a false negative).
+4. The patch merges only if `scripts/score.py` preserves or improves F1 and adds
+   no false positives on the negative fixtures.
+
 ## Testing requirements
 
 Public changes require proof they don't regress the skill:

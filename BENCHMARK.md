@@ -50,6 +50,7 @@ An "×" means the category has a detection signature AND a seeded fixture.
 | Concurrency issues | × | × | × | × |
 | Silent failures (swallowed errors) | × | × | × | × |
 | Naming / structure / consistency | × | × | × | × |
+| Performance (non-N+1) — redundant computation, measurable-basis rule | × | — | — | — |
 | `unsafe` / needless clone / ignored `Result` (Rust-specific) | — | — | — | × |
 
 ## Current limitations (honest)
@@ -65,7 +66,9 @@ An "×" means the category has a detection signature AND a seeded fixture.
   findings against the call chain before applying.
 - **Precision beats recall by design.** The agents prefer 3 high-confidence
   findings over 12 speculative ones. Recall numbers understate what a careful
-  human review would find, but precision protects against bad edits.
+  human review would find, but precision protects against bad edits. Precision is
+  now measured directly: `scripts/score.py` flags any finding on a negative
+  fixture (clean code / red-herring guards) as a false positive.
 
 ## Baseline
 

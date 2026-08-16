@@ -81,6 +81,11 @@ consolidator can triage findings — not just merge prose.
 | **CAREFUL** | Applied one file at a time with test verification | Renames, nested-ternary flattening, extracted helpers, magic-number constants |
 | **RISKY** | Flagged for you to decide — never auto-applied | N+1 restructures, public API changes, concurrency fixes, error-handling changes |
 
+Before the report is shown, the consolidator verifies each HIGH+/RISKY finding
+against the code itself (re-reading the cited line and both sides of the call
+chain) and reports a correction rate — how many agent findings survived
+verification.
+
 **The approval gate is hard.** After the consolidation report, the swarm stops
 and asks:
 
@@ -154,8 +159,10 @@ python3 scripts/score.py evals/findings.sample.json  # oracle sanity check (F1 =
 ```
 
 `evals/` contains messy-code fixtures with seeded issues across all four
-languages, and `scripts/score.py` reports precision/recall/F1. See
-[`BENCHMARK.md`](BENCHMARK.md) for the methodology and honest limitations.
+languages, plus negative fixtures (clean code and red-herring guards that must
+produce zero findings) so `scripts/score.py` measures precision as well as
+recall. See [`BENCHMARK.md`](BENCHMARK.md) for the methodology and honest
+limitations.
 
 ## Security
 
@@ -168,7 +175,11 @@ issue.
 ## Contributing
 
 Language packs, detection patterns, and bug reports are welcome — see
-[`CONTRIBUTING.md`](CONTRIBUTING.md). MIT-licensed; see [`LICENSE`](LICENSE).
+[`CONTRIBUTING.md`](CONTRIBUTING.md). The highest-value contribution is a
+*correction* (a real false positive or false negative); the feedback loop that
+turns corrections into better detection is in
+[`references/corrections.md`](references/corrections.md). MIT-licensed; see
+[`LICENSE`](LICENSE).
 
 ## Credits
 

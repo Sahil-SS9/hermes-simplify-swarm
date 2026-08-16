@@ -100,3 +100,39 @@ manifest + `scripts/score.py` (precision/recall/F1).
 formal-verification-plus-trajectory-review pattern in
 [AgentLens](https://arxiv.org/abs/2607.06624); a patch is accepted only if it
 preserves or improves the score — [SkillAudit](https://arxiv.org/abs/2606.14239)).
+
+## ADR-008 — Correction feedback loop
+
+**Decision:** corrections (false positives, false negatives, wrong-tier calls,
+failed fixes) are the primary signal for improving detection. Each correction is
+classified, generalised into a detection rule, reproduced as an eval fixture, and
+gated on `scripts/score.py` (must preserve or improve F1 and add no false
+positives on the negative fixtures) before it merges. The process is documented
+in `corrections.md`.
+
+**Rejected:** applying one-off fixes to agent prompts without a reproduction or a
+score check (the "patch and hope" loop).
+
+**Basis:** skills self-improve training-free by replaying and generalising from
+mistakes ([SkillCAT](https://arxiv.org/abs/2606.13317)) and evolve safely only
+under a dual objective — fix the reported case AND don't regress anything else
+([FRAMES](https://arxiv.org/abs/2608.01772)). The deterministic score is the
+"don't regress" gate.
+
+## ADR-009 — Verify-before-apply and correction-rate
+
+**Decision:** the consolidator re-reads every HIGH+ and RISKY finding against the
+tree (cited `file:line` plus both sides of the call chain) before accepting it,
+and reports a correction rate — how many agent findings were accepted vs
+corrected vs dropped. A high correction rate means the agents over-flagged.
+
+**Rejected:** trusting agent findings verbatim. Agents pattern-match throw sites
+and miss catch sites inside callees, so an unverified HIGH+ finding is a false
+positive waiting to be applied (see `swarm-triage-pitfalls.md`).
+
+**Basis:** the consolidator is the "user" steering the review, so the number of
+corrective interventions is a quality signal — the same dual metric as
+[SWE-Together](https://arxiv.org/abs/2606.29957) (final correctness + corrective
+feedback turns). Failed fixes are reverted and learned from rather than retried
+blind ([Pyligent](https://arxiv.org/abs/2607.07492): explicit backtrack
+supervision).

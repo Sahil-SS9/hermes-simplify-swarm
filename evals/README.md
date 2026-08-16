@@ -10,15 +10,23 @@ evals/
 ├── manifest.json          # ground-truth seeded issues, keyed by language
 ├── findings.sample.json   # the oracle: a "perfect" swarm run (F1 should be 1.0)
 └── fixtures/
-    ├── typescript/messy.ts   # messy code with seeded issues
+    ├── typescript/messy.ts       # messy code with seeded issues
+    ├── typescript/clean.ts       # NEGATIVE: clean code, zero expected findings
+    ├── typescript/red-herring.ts # NEGATIVE: guards that look removable but aren't
     ├── python/messy.py
+    ├── python/clean.py           # NEGATIVE: clean code, zero expected findings
     ├── go/messy.go
     └── rust/messy.rs
 ```
 
-Each fixture is a deliberately messy file with seeded issues across all three
-agents' concerns. `manifest.json` lists each seeded issue by `category` and
+Each *messy* fixture is a deliberately messy file with seeded issues across all
+three agents' concerns. `manifest.json` lists each seeded issue by `category` and
 `subcategory` (the same vocabulary the agent JSON schemas use).
+
+The *negative* fixtures (clean code and red-herring guards) are the precision
+half of the benchmark: they contain no real issues, so any finding reported on
+one is a false positive. They are listed under the `negative` key in
+`manifest.json`, and `scripts/score.py` reports them separately.
 
 The fixtures are **not meant to compile or run** — they illustrate detection
 signatures (e.g. the Python fixture references undefined `User`/`Post` ORM

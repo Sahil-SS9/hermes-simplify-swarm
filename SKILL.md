@@ -199,6 +199,12 @@ agent returns structured JSON (see the agent definitions for the output schema).
    call sites — promote it to the top of the SAFE tier regardless of which agent(s)
    flagged it. Three-agent agreement is a strong signal the issue is real and
    urgent. Apply it first and call it out prominently in the report.
+7. **Verify-before-accept:** before a HIGH+ or RISKY finding is accepted into the
+   plan, re-read it against the tree yourself — grep the cited `file:line`, read
+   both sides of the call chain (throw site AND catch site), and confirm the fix
+   is safe in context. Findings that don't survive verification are downgraded
+   (severity/risk) or dropped; note the correction so the agents aren't trusted
+   blindly next run.
 
 **Consolidation output** — a single structured plan:
 
@@ -219,6 +225,21 @@ agent returns structured JSON (see the agent definitions for the output schema).
 - [RISKY] path/to/file.ts:120 — N+1: query inside loop, missing .include()
 ...
 ```
+
+### Verification Pass (verify-before-apply)
+
+Before presenting, re-read every HIGH+ and RISKY finding against the tree (grep
+the cited `file:line`, read both the throw site and the catch site). Record the
+outcome:
+
+- {accepted} findings accepted as-is
+- {corrected} findings corrected (severity or risk downgraded)
+- {dropped} findings dropped (did not survive re-reading)
+
+Correction rate = (corrected + dropped) / total. A high rate means the agents
+over-flagged; a low rate with a silent diff means they under-verified. This is
+the swarm's own intervention metric — the consolidator is the "user" steering
+the review ([SWE-Together](https://arxiv.org/abs/2606.29957)).
 
 ### Approval Gate — HARD STOP
 
@@ -330,6 +351,11 @@ The swarm ends in exactly one of three named states — report which:
 
 The consolidation report is the durable memory of the run: keep it as the record
 of what was found, applied, and left for the user.
+
+When a finding is corrected by the user, or a fix is applied and then reverted,
+log it as a correction rather than discarding it — the correction loop in
+[`references/corrections.md`](references/corrections.md) turns each correction
+into a better detection pattern next run.
 
 ## Configuration
 

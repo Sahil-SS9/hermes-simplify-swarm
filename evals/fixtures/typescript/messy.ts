@@ -44,7 +44,11 @@ export function getUser(id: string) {
 function processPosts(posts: any[]) {
   const temp: any[] = [];
   for (const p of posts) {
-    temp.push({ id: p.id, title: p.title, score: p.score * 1.15 });
+    // recomputes the same expensive filter on every iteration (O(n) in an O(n) loop)
+    const active = posts.filter((x) => x.score > 0);
+    if (active.length > 0) {
+      temp.push({ id: p.id, title: p.title, score: p.score * 1.15 });
+    }
   }
   return temp;
 }

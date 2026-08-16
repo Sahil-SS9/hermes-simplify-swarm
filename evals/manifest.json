@@ -13,7 +13,8 @@
       { "id": "ts-9",  "category": "redundant_abstraction", "subcategory": "pass_through", "description": "getUser is a pass-through wrapper" },
       { "id": "ts-10", "category": "structure", "subcategory": "magic_number", "description": "Magic number 1.15" },
       { "id": "ts-11", "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `temp`" },
-      { "id": "ts-12", "category": "ai_slop", "subcategory": "extra_comment", "description": "Comment restates the code it annotates" }
+      { "id": "ts-12", "category": "ai_slop", "subcategory": "extra_comment", "description": "Comment restates the code it annotates" },
+      { "id": "ts-13", "category": "performance", "subcategory": "redundant_computation", "description": "posts.filter() recomputed inside a for loop (O(n\u00b2))" }
     ]
   },
   "python": {
@@ -57,5 +58,9 @@
       { "id": "rs-8", "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out unsafe transmute" },
       { "id": "rs-9", "category": "concurrency", "subcategory": "lock_held_during_blocking", "description": "Mutex guard held across a blocking sleep" }
     ]
+  },
+  "negative": {
+    "typescript": ["fixtures/typescript/clean.ts", "fixtures/typescript/red-herring.ts"],
+    "python": ["fixtures/python/clean.py"]
   }
 }

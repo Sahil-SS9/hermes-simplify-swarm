@@ -12,6 +12,7 @@
     { "language": "typescript", "category": "structure", "subcategory": "magic_number" },
     { "language": "typescript", "category": "naming", "subcategory": "generic_name" },
     { "language": "typescript", "category": "ai_slop", "subcategory": "extra_comment" },
+    { "language": "typescript", "category": "performance", "subcategory": "redundant_computation" },
     { "language": "python", "category": "dead_code", "subcategory": "unused_import" },
     { "language": "python", "category": "redundant_abstraction", "subcategory": "pass_through" },
     { "language": "python", "category": "n_plus_one", "subcategory": "query_in_loop" },

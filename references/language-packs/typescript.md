@@ -35,6 +35,7 @@ examples of the same concerns.
 | Memory leaks | `addEventListener` without `removeEventListener`; `setInterval`/`setTimeout` without clear; unmounted React `setState`; RxJS subscription without `.unsubscribe()`; WS/SSE opened without close |
 | Concurrency | `array.forEach(async ...)`; missing `Promise.all`; `new Promise(async (resolve) => ...)`; floating promises (async call without await/catch); read-then-write shared state across async |
 | Silent failures | `.catch(() => {})`; empty `catch {}`; `try {} catch (e) {}` with no handling |
+| Redundant computation | `.filter()`/`.sort()`/`.map()` on the same array recomputed inside a loop (O(n) work in an O(n) loop → O(n²)); must state a measurable basis per `correctness-agent.md` |
 
 ## Detection commands
 

@@ -122,6 +122,15 @@ Errors that are caught and swallowed, or never handled at all.
 - **`result, _ := ...`**: Return value used but error ignored.
 - **Falsey error checking**: `if (!result) { /* assume error */ }` instead of checking the actual error object.
 
+**Coverage check (mandatory for error handling).** Error-handling code is the
+most consistently under-tested construct in agent-generated PRs — 86% of
+try/catch blocks ship without coverage in Java, 81% in Python
+([Agentic PR test coverage](https://arxiv.org/abs/2607.18057)). For every
+error-handling finding, set `has_test_coverage` accurately; if it is `false`,
+elevate the finding to `override_risk: "RISKY"`. Changing error handling on an
+untested path is the highest-regression change you can recommend, because there
+is no test safety net if the change is wrong.
+
 ### 6. Performance Issues (non-N+1)
 
 - **Redundant computation**: The same expensive operation (sort, filter, map) performed multiple times on the same data. Compute once, cache.
@@ -130,6 +139,17 @@ Errors that are caught and swallowed, or never handled at all.
 - **Missing pagination**: Database queries without LIMIT/OFFSET that could return unbounded results.
 - **Inefficient data structures**: Using `Array.includes()` in a hot loop (O(n)) instead of `Set.has()` (O(1)).
 - **Deep cloning**: `JSON.parse(JSON.stringify(obj))` for large objects — slow and loses types.
+
+**Reporting standard (measurable basis required).** A `performance` finding must
+state its *measurable* basis — either an algorithmic argument (e.g. "O(n) lookup
+inside an O(n) loop → O(n²)") or a reproducible measurement path (e.g. "the
+profiler attributes 40% of CPU to this function"). Do not report "this is slow"
+or "this allocates a lot" without that basis. Raw speedup claims are unsafe
+evidence: a "faster" rewrite that changes behaviour, or a micro-optimisation the
+benchmark can't observe, is a correctness risk in disguise
+([PERFOPT-Bench](https://arxiv.org/abs/2607.07744)). When the basis is a
+complexity argument rather than a measurement, set `confidence: "medium"` and
+`override_risk: "CAREFUL"` (never RISKY) unless the cost is unambiguous.
 
 ## Detection Commands
 

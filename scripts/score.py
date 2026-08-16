@@ -7,8 +7,10 @@ Usage:
 
 The findings file is a JSON object with a top-level "findings" array. Each entry
 needs at least: "language", "category", "subcategory" (an optional "file" is
-ignored for matching). Scoring matches unique (category, subcategory) pairs per
-language — it measures CATEGORY coverage, not instance-level recall. See
+used for negative-fixture attribution). Scoring matches unique (category,
+subcategory) pairs per language — it measures CATEGORY coverage, not
+instance-level recall. Negative fixtures (clean code, red-herring guards) must
+produce zero findings; any finding on one is a false positive. See
 evals/README.md for the rationale.
 
 Stdlib-only. Exit 0 on success, 1 on missing/empty findings.
@@ -42,6 +44,37 @@ def f1(p: float, r: float) -> float:
     return 2 * p * r / (p + r)
 
 
+def _matches_fixture(finding: dict, fixture_path: str) -> bool:
+    """True if a finding's `file` field points at the given fixture path."""
+    file = finding.get("file", "")
+    if not file:
+        return False
+    file = file.replace("\\", "/")
+    return file.endswith(fixture_path) or fixture_path.endswith(file)
+
+
+def check_negative_fixtures(manifest: dict, items: list[dict]) -> None:
+    """Flag findings reported on clean/red-herring fixtures (expected zero)."""
+    negative = manifest.get("negative", {})
+    if not negative:
+        return
+    print()
+    print("Negative fixtures (clean code — expected zero findings):")
+    total_fp = 0
+    for lang, paths in negative.items():
+        for path in paths:
+            hits = [f for f in items if _matches_fixture(f, path)]
+            mark = "OK  " if not hits else "FAIL"
+            print(f"  [{mark}] {lang:<10} {path}: {len(hits)} finding(s)")
+            for h in hits:
+                print(f"         -> {h.get('id', '?')} {h.get('category', '')}/"
+                      f"{h.get('subcategory', '')} {h.get('file', '')}")
+                total_fp += 1
+    if total_fp:
+        print(f"  WARNING: {total_fp} false positive(s) on clean fixtures — "
+              f"precision regression (see references/swarm-triage-pitfalls.md)")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: python3 scripts/score.py <findings.json>")
@@ -66,6 +99,8 @@ def main() -> int:
 
     tot_seed = tot_found = tot_tp = tot_fp = tot_fn = 0
     for lang, m in manifest.items():
+        if lang == "negative":
+            continue
         seeded = {(i["category"], i["subcategory"]) for i in m["issues"]}
         found = found_by_lang.get(lang, set())
         tp = seeded & found
@@ -88,9 +123,11 @@ def main() -> int:
           f"{tot_fn:>4} {tp:>6.2f} {tr:>6.2f} {f1(tp, tr):>6.2f}")
 
     # warn about unseeded languages in the findings (likely a mislabel)
-    unseeded = set(found_by_lang) - set(manifest)
+    unseeded = set(found_by_lang) - (set(manifest) - {"negative"})
     if unseeded:
         print(f"\nWARNING: findings reference unseeded language(s): {sorted(unseeded)}")
+
+    check_negative_fixtures(manifest, items)
 
     return 0
 
