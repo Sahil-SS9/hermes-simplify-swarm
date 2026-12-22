@@ -288,7 +288,9 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
   comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
-# After applying all SAFE changes. The brackets bring the shell back to the top
+# After applying all SAFE changes. {project_test_folder} is the folder the tests are
+# normally run from (the repository root or a package), not where the test files are.
+# The brackets bring the shell back to the top. Run every later check the same way.
 (cd {project_test_folder} && {project_test_command})
 ```
 
@@ -311,7 +313,7 @@ caused the failure, and ask the user before going on to CAREFUL.
 for each file with CAREFUL findings:
     1. Snapshot the file, plus every other file the changes touch (e.g. call sites)
     2. Apply all CAREFUL changes for that file, then seal the snapshot
-    3. Run tests
+    3. Run tests from {project_test_folder}, as above
     4. If pass → keep the change (commit it only under the rule below)
     5. If fail → restore the snapshot, skip, continue
 ```
@@ -347,7 +349,8 @@ apply, modify, or ignore.
 
 Verify each applied tier against the strongest rung the project actually supports.
 Walk the ladder from cheapest to strongest; make the highest supported rung pass
-before declaring done:
+before declaring done. Run each from the folder it is normally run from, in brackets
+as in Tier 1, so a test runner cannot find nothing and pass:
 
 1. **Syntax** — `ast.parse` / `tsc --noEmit` / `go build` / `cargo check` (no parse errors)
 2. **Smoke** — import and instantiate the changed module
