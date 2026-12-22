@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.0.1] - 2026-12-22
+
+If you installed 2.0.0, please update: a failed cleanup could discard uncommitted
+edits. The install steps now copy `scripts/` as well, and the README has update steps.
+
+### Added
+- Unit tests for the validator and scorer, run in CI.
+- `scripts/snapshot.py` saves files before they are edited and undoes only those
+  edits, leaving uncommitted work and the git index as they were.
+
+### Fixed
+- Undoing a failed cleanup no longer discards the user's own uncommitted edits.
+  The validator now rejects instructions that would do so.
+- A failing test run can no longer look like a pass because its output was piped
+  through `tail`.
+- Cleanups are left uncommitted unless the user asks for commits and started with a
+  clean tree, so unfinished work is never swept into a commit.
+
+### Known limit
+- Do not save files while the swarm is editing or undoing. An edit saved while it
+  edits is undone along with its own, and only a copy is kept. A save that lands
+  between the last check of a file and its replacement is lost.
+
 ## [2.0.0] - 2026-08-16
 
 ### Added

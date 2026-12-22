@@ -27,6 +27,13 @@ across sessions and evade detection).
   allows it, by granting the analysis workers read-only tools.
 - **Human-in-the-loop application.** No tier — including SAFE — is applied until
   the user approves the consolidation report.
+- **Undo touches only its own edits.** Files are saved before editing and restored
+  from that copy. The undo tool works only on regular files inside the project,
+  refuses symlinks and hard links, and stops if a file changed after the swarm's edit.
+  Known limits: an edit saved while the swarm is still editing is undone along with the
+  swarm's, and only a copy is kept. A save that lands between the last check of a file
+  and its replacement is lost. That gap is usually under a millisecond with the undo
+  tool, but can be several seconds when the undo is done by hand.
 - **Deterministic gate.** `python3 scripts/validate.py` rejects structural
   violations (malformed frontmatter, broken links) and directive-injection
   patterns before merge.
@@ -49,9 +56,9 @@ with a deterministic policy, rather than relying on the model to refuse
 
 ## Reporting a vulnerability
 
-Open a private issue or email the maintainer (see `README.md`). Do not open a
-public issue for a security-sensitive finding. The maintainer treats a
-skill-content backdoor or an injection vector as a priority fix.
+Use **Report a vulnerability** on the repository's Security tab. If you do not see
+it, open an issue that asks for a private contact and leave the details out. The
+maintainer treats a skill-content backdoor or an injection vector as a priority fix.
 
 ## Reviewing a contribution
 

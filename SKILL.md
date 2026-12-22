@@ -1,7 +1,7 @@
 ---
 name: simplify-swarm
 description: Use after writing or modifying code to simplify it with three parallel read-only agents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
-version: 2.0.0
+version: 2.0.1
 author: Sahil Saghir (Sahil-SS9)
 license: MIT
 ---
@@ -117,6 +117,9 @@ the three tables, and register it above. See [`CONTRIBUTING.md`](CONTRIBUTING.md
 Identify what code to analyze. Default: recently modified code in the current session.
 
 ```bash
+# Paths below start at the top of the repository
+cd "$(git rev-parse --show-toplevel)"
+
 # Primary: staged changes
 git diff --cached --name-only 2>/dev/null
 
@@ -248,20 +251,25 @@ not apply ANY change — including SAFE tier — until the user explicitly appro
 End the turn with:
 
 ```
+Please don't save these files while I edit or undo: an edit saved then can be lost.
 Apply which tiers? [SAFE / SAFE+CAREFUL / all / none / pick items]
 ```
 
-The ONLY exception is autonomous mode (project config `.simplify-swarm.yaml` with
-`auto_apply: true`) or the user having pre-authorised application in their
-invocation message (e.g. "simplify and apply everything safe"). Absent one of those,
-presenting the report and continuing to edit in the same turn is a skill violation —
-the report exists so the user can veto before files change.
+The ONLY exception is autonomous mode (`auto_apply: true` in `.simplify-swarm.yaml`) or
+pre-authorisation in the request (e.g. "simplify and apply everything safe"); then still
+print the "don't save" line first. Otherwise, editing in the same turn as the report is a
+skill violation: the report exists so the user can veto before files change.
 
 ### Step 4 — Tiered Application
 
 Runs only after the approval gate clears. Apply changes in risk-tier order,
-narrating per tier. After each tier: run tests. If tests fail, revert that tier's
+narrating per tier. After each tier: run tests. If tests fail, undo that tier's
 changes and escalate.
+
+**Save before you edit.** The files usually hold the user's uncommitted work.
+Before each batch of edits, snapshot every file it will touch, and undo only from
+that snapshot. Never reset files with git. Use `scripts/snapshot.py`; the steps, and a
+way without Python, are in [`references/undo.md`](references/undo.md).
 
 The tiers track reversibility: SAFE changes are trivially reversible (pure
 deletions), CAREFUL changes are reversible with test coverage (renames,
@@ -280,13 +288,18 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
   comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
-# After applying all SAFE changes
-{project_test_command} 2>&1 | tail -5
+# After applying all SAFE changes. {project_test_folder} is where the tests are normally
+# run from (repository root or package), not where the test files are. The brackets
+# bring the shell back to the top. Run every later check the same way.
+(cd {project_test_folder} && {project_test_command})
 ```
 
+Judge the result by the command's own exit code. Do not pipe it through `tail` or
+`grep`: the pipe reports their success, so a failing suite looks green.
+
 If no test command exists: fall back to a syntax check + import-and-instantiate
-smoke test. If either fails, revert all SAFE changes and escalate. If tests fail:
-`git checkout -- .`, report which change caused the failure, escalate.
+smoke test. If any check fails: restore the SAFE snapshot, report which change
+caused the failure, and ask the user before going on to CAREFUL.
 
 **Tier 2 — CAREFUL (apply with verification), one file at a time:**
 - Rename variables (confirm not an exported/public symbol first)
@@ -298,11 +311,18 @@ smoke test. If either fails, revert all SAFE changes and escalate. If tests fail
 
 ```
 for each file with CAREFUL findings:
-    1. Apply all CAREFUL changes for that file
-    2. Run tests
-    3. If pass → commit "simplify(clarity): {description}"
-    4. If fail → revert file, skip, continue
+    1. Snapshot the file, plus every other file the changes touch (e.g. call sites)
+    2. Apply all CAREFUL changes for that file, then seal the snapshot
+    3. Run tests from {project_test_folder}, as above
+    4. If pass → keep the change (commit it only under the rule below)
+    5. If fail → restore the snapshot, skip, continue
 ```
+
+**Commits:** leave the edits uncommitted by default. Commit only if the user asked for
+commits AND `git status --porcelain --untracked-files=all` was empty before the first
+edit. Just before each commit, check that the changed files and the index hold only
+your edits; the user may have kept working. If either check fails, leave everything
+uncommitted and say so. Stage by file name; use "simplify(clarity): {description}".
 
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
 an export or public API. If it is, escalate to RISKY tier.
@@ -327,9 +347,9 @@ apply, modify, or ignore.
 
 ### Step 5 — Final Verification (verification ladder)
 
-Verify each applied tier against the strongest rung the project actually supports.
-Walk the ladder from cheapest to strongest; make the highest supported rung pass
-before declaring done:
+Make the strongest rung the project supports pass, working up from the cheapest. Run
+each from its usual folder, in brackets as in Tier 1, so a test runner cannot find
+nothing and pass:
 
 1. **Syntax** — `ast.parse` / `tsc --noEmit` / `go build` / `cargo check` (no parse errors)
 2. **Smoke** — import and instantiate the changed module
@@ -337,7 +357,7 @@ before declaring done:
 4. **Integration** — tests exercising cross-module paths
 5. **Build / deploy** — `{project_build_command}` / lint / typecheck
 
-All must pass. If any fail, revert the last tier and report.
+All must pass. If any fail, restore the last tier's snapshots, newest first, and report.
 
 ### Terminal states
 

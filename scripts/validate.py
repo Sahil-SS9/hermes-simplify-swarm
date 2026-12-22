@@ -11,6 +11,8 @@ Checks:
   5. Every language pack is registered in SKILL.md's "Supported Languages" table
   6. No machine-local paths in the skill's loadable content (SKILL.md, references)
   7. No directive-injection markers in the skill's loadable content
+  8. No git commands that throw away uncommitted work
+  9. No test or build command run in a way that hides its exit code
 """
 
 from __future__ import annotations
@@ -188,6 +190,56 @@ def check_no_directive_injection() -> None:
                     f"'{m.group(0)}'")
 
 
+# --- 7. No commands that discard user work --------------------------------------
+
+# The swarm runs on uncommitted changes, so these would delete the user's work.
+DISCARD_RE = re.compile(
+    r"\bgit(?:\.exe)?(?: +-[\w-]+(?:[= ](?:\"[^\"\n]*\"|[^\s-]\S*))?){0,4} +(?:"  # options may come first: git -C . reset
+    r"checkout --|checkout\b[^`\n]{0,200}? (?:--(?!\S)|--force\b|-[a-z]*f[a-z]*\b|\.)"
+    r"|switch\b[^`\n]{0,200}? (?:--force\b|-[a-z]*f[a-z]*\b|--discard-changes\b)"
+    r"|reset\b[^`\n]{0,200}?--(?:hard|merge)"
+    r"|(?:restore|clean|stash|checkout-index|read-tree|rm)\b"
+    r")[^`\n]*"
+)
+
+
+def joined_lines(path: Path) -> str:
+    """File text with shell line continuations joined, so a command is one line."""
+    return path.read_text(encoding="utf-8", errors="ignore").replace("\\\n", " ")
+
+
+def check_no_discard_commands() -> None:
+    for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
+        if not f.is_file():
+            continue
+        for m in DISCARD_RE.finditer(joined_lines(f)):
+            err(f"{f.relative_to(ROOT)}: discards uncommitted work -> {m.group(0)}")
+
+
+# --- 8. No hidden exit codes ----------------------------------------------------
+
+# `tests | tail` and `tests || true` report the second command, so a failing
+# suite looks green.
+HIDDEN_EXIT_RE = re.compile(
+    r"(?:(\{project_\w+_command\})[^\n`]*[|;]"
+    r"|\b(pytest|unittest|jest|vitest|tox|tsc|make (?:test|check|build)"
+    r"|(?:npm|pnpm|yarn|bun)(?: run)? (?:test|build)|(?:go|cargo) (?:test|build|check))\b"
+    r"[^\n`]*(?:\||; *(?:echo|true|tail|head|cat|grep|exit)\b))"
+)
+# In a table row a pipe is a cell border, unless it is escaped or inside code.
+ROW_RE = re.compile(r"^[ \t]*\|.*", re.M)
+BORDER_RE = re.compile(r"(`[^`\n]*`)|(?<!\\)\|")
+
+
+def check_no_hidden_exit_codes() -> None:
+    for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
+        if not f.is_file():
+            continue
+        text = ROW_RE.sub(lambda row: BORDER_RE.sub(lambda m: m[1] or "`", row[0]), joined_lines(f))
+        for m in HIDDEN_EXIT_RE.finditer(text):
+            err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1) or m.group(2)}")
+
+
 # --- main ---------------------------------------------------------------------
 
 def main() -> int:
@@ -197,6 +249,8 @@ def main() -> int:
     check_language_packs_registered()
     check_no_machine_paths()
     check_no_directive_injection()
+    check_no_discard_commands()
+    check_no_hidden_exit_codes()
 
     print("=" * 60)
     if ERRORS:

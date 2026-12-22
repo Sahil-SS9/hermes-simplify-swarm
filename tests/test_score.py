@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import json
+import unittest
+
+from helpers import RepoCopyTestCase, run_script
+
+
+class ScoreTests(RepoCopyTestCase):
+    def score(self, findings: list[dict]):
+        path = self.repo / "findings.json"
+        path.write_text(json.dumps({"findings": findings}), encoding="utf-8")
+        return run_script(self.repo, "score.py", str(path))
+
+    def sample(self) -> list[dict]:
+        text = (self.repo / "evals/findings.sample.json").read_text(encoding="utf-8")
+        return json.loads(text)["findings"]
+
+    def total_row(self, output: str) -> list[str]:
+        return next(l for l in output.splitlines() if l.startswith("TOTAL")).split()
+
+    def test_sample_report_scores_full_marks(self) -> None:
+        result = self.score(self.sample())
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.total_row(result.stdout)[-1], "1.00")
+
+    def test_missed_issue_lowers_recall(self) -> None:
+        result = self.score(self.sample()[1:])
+        precision, recall = self.total_row(result.stdout)[-3:-1]
+        self.assertEqual(precision, "1.00")
+        self.assertLess(float(recall), 1.0)
+
+    def test_unknown_issue_lowers_precision(self) -> None:
+        extra = {"language": "python", "category": "naming", "subcategory": "invented"}
+        result = self.score(self.sample() + [extra])
+        precision, recall = self.total_row(result.stdout)[-3:-1]
+        self.assertLess(float(precision), 1.0)
+        self.assertEqual(recall, "1.00")
+
+    def test_empty_report_fails(self) -> None:
+        self.assertEqual(self.score([]).returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
