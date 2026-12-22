@@ -11,8 +11,9 @@ folder. Name each file you are about to create with --new, so restore can remove
 it. Uncommitted work is part of what gets saved, and the git index is never touched.
 
 Restore checks every file before changing any. It refuses if a file changed
-after the seal, or if the snapshot was never sealed (an interrupted run); look
-at the files, then use --force. Whatever restore replaces is kept as well.
+after the seal, or if the snapshot was never sealed (an interrupted run). Show
+the user the files and ask before using --force. Whatever restore replaces is
+kept as well.
 
 Stdlib-only. Exit 0 on success, 1 on refusal.
 """
@@ -42,10 +43,10 @@ class Refused(Exception):
 
 def git_path(*args: str) -> Path | None:
     try:
-        out = subprocess.run(["git", "rev-parse", *args], capture_output=True, text=True)
+        out = subprocess.run(["git", "rev-parse", *args], capture_output=True)
     except FileNotFoundError:
         return None
-    return Path(out.stdout.rstrip("\n")).resolve() if out.returncode == 0 else None
+    return Path(os.fsdecode(out.stdout).rstrip("\r\n")).resolve() if out.returncode == 0 else None
 
 
 def locate() -> tuple[Path, Path]:
@@ -96,6 +97,9 @@ def check_path(root: Path, rel: str) -> Path:
 def relative(root: Path, name: str) -> str:
     # normpath, not resolve: resolving would hide a symlink from check_path
     full = Path(os.path.normpath(Path.cwd().resolve() / name))
+    if not full.is_relative_to(root):  # the project may have been reached through a symlink
+        same = next((p for p in full.parents if p.exists() and p.samefile(root)), None)
+        full = root / full.relative_to(same) if same else full
     if not full.is_relative_to(root):
         raise Refused(f"{name}: outside the project")
     rel = full.relative_to(root)
@@ -182,7 +186,7 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
     store, record = load(base, sid)
     if not record["sealed"] and not force:
         raise Refused("not sealed: the run was interrupted, so later edits cannot be told "
-                      "apart. Check the files, then use --force")
+                      "apart. Show the user the files and ask before using --force")
     # Check everything first, so a refusal changes nothing.
     for i, entry in enumerate(record["files"]):
         path = check_path(root, entry["path"])
@@ -225,6 +229,8 @@ def main() -> int:
         sub.add_parser(name).add_argument("id")
     sub.choices["restore"].add_argument("--force", action="store_true")
     args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):  # never fail on printing an unusual path
+        stream.reconfigure(errors="backslashreplace")
     try:
         root, base = locate()
         if args.command == "save":

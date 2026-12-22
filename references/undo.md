@@ -18,6 +18,8 @@ using the skill's own path. It needs Python 3.10 or newer and nothing else.
 2. **Straight after editing**, before running tests: `snapshot.py seal ID`
 3. **If a check fails:** `snapshot.py restore ID`
 
+Without git, run every command from the same folder: that is where the snapshots are.
+
 Take one snapshot for the SAFE tier and a new one for each CAREFUL change. If you
 apply several, undo the newest first.
 

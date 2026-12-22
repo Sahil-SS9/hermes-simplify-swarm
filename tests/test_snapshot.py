@@ -119,6 +119,26 @@ class RestoreTests(SnapshotCase):
         self.run_tool("restore", sid, cwd=self.root / "pkg")
         self.assertEqual(path.read_bytes(), b"mine\n")
 
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_project_reached_through_a_symlink(self) -> None:
+        self.write("pkg/a.py", b"mine\n")
+        alias = self.base / "alias"
+        alias.symlink_to(self.root)
+        self.save(str(alias / "pkg/a.py"))
+
+    def test_output_that_the_terminal_cannot_encode(self) -> None:
+        root = self.root / "caf\u00e9"
+        root.mkdir()
+        self.root = root
+        self.git("init", "-q")
+        path = self.write("a.py", b"mine\n")
+        with mock.patch.dict(GIT_ENV, PYTHONIOENCODING="ascii"):
+            sid = self.save("a.py")
+            path.write_bytes(b"swarm\n")
+            self.run_tool("seal", sid)
+            self.run_tool("restore", sid)
+        self.assertEqual(path.read_bytes(), b"mine\n")
+
     def test_snapshots_do_not_show_in_git_status(self) -> None:
         self.commit("a.py", b"base\n")
         self.save("a.py")
@@ -163,7 +183,9 @@ class RefusalTests(SnapshotCase):
         path = self.write("a.py", b"mine\n")
         sid = self.save("a.py")
         path.write_bytes(b"half finished\n")
-        self.assertIn("not sealed", self.run_tool("restore", sid, ok=False))
+        message = self.run_tool("restore", sid, ok=False)
+        self.assertIn("not sealed", message)
+        self.assertIn("ask before using --force", message)
         self.assertEqual(path.read_bytes(), b"half finished\n")
         out = self.run_tool("restore", sid, "--force")
         self.assertEqual(path.read_bytes(), b"mine\n")
