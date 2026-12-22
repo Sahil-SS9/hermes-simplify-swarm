@@ -164,6 +164,19 @@ class RestoreTests(SnapshotCase):
         self.save(str(shortcut / "a.py"))
         self.assertIn("outside", self.run_tool("save", str(shortcut / "../../x.py"), ok=False))
 
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_path_through_a_link_that_points_at_itself(self) -> None:
+        loop = self.base / "loop"
+        loop.symlink_to(loop)
+        self.assertIn("outside", self.run_tool("save", str(loop / "a.py"), ok=False))
+
+    def test_project_path_typed_with_other_capitals(self) -> None:
+        self.write("a.py", b"mine\n")
+        shouted = self.base / "PROJECT"
+        if not shouted.exists():
+            self.skipTest("this disk tells capitals apart")
+        self.save(str(shouted / "a.py"))
+
     def test_output_that_the_terminal_cannot_encode(self) -> None:
         root = self.root / "caf\u00e9"
         root.mkdir()
