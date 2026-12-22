@@ -158,6 +158,23 @@ class RestoreTests(SnapshotCase):
             tool.restore(self.root, store.parent, sid, False)
         self.assertEqual(chown.call_args.args[1:], (info.st_uid, info.st_gid))
 
+    @unittest.skipUnless(hasattr(os, "chown"), "POSIX ownership")
+    def test_setuid_is_not_given_to_a_different_owner(self) -> None:
+        path = self.write("run.sh", b"mine\n")
+        path.chmod(0o4755)
+        sid = self.save("run.sh")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        tool = load_tool()
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        record = json.loads((store / "record.json").read_text())
+        record["files"][0]["owner"][0] += 1  # saved as someone else's file
+        (store / "record.json").write_text(json.dumps(record))
+        with mock.patch.object(os, "chown", side_effect=PermissionError):
+            tool.restore(self.root, store.parent, sid, True)
+        self.assertEqual(path.read_bytes(), b"mine\n")
+        self.assertEqual(path.stat().st_mode & 0o7777, 0o755)
+
     def test_paths_are_relative_to_the_current_folder(self) -> None:
         path = self.write("pkg/a.py", b"mine\n")
         sid = self.run_tool("save", "a.py", cwd=self.root / "pkg").splitlines()[-1]
