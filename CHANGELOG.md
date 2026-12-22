@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `scripts/measure.py` reports lines added and removed, and Python complexity
+  before and after.
 - `scripts/testgate.py` refuses to start on failing tests, and afterwards needs a
   pass with at least as many tests run. The skill now applies nothing when tests
   already fail, and without proof applies only edits you pick by name.
