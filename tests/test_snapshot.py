@@ -170,6 +170,16 @@ class RestoreTests(SnapshotCase):
         loop.symlink_to(loop)
         self.assertIn("outside", self.run_tool("save", str(loop / "a.py"), ok=False))
 
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_dot_dot_after_a_symlink(self) -> None:
+        # The system follows the link first, so "link/../a.py" is pkg/a.py, not a.py.
+        self.write("a.py", b"top\n")
+        self.write("pkg/a.py", b"inner\n")
+        self.write("pkg/sub/keep", b"")
+        (self.root / "link").symlink_to(self.root / "pkg" / "sub")
+        self.assertIn("symlink", self.run_tool("save", "link/../a.py", ok=False))
+        self.save("pkg/../a.py")
+
     def test_project_path_typed_with_other_capitals(self) -> None:
         self.write("a.py", b"mine\n")
         shouted = self.base / "PROJECT"

@@ -105,6 +105,9 @@ def relative(root: Path, name: str) -> str:
             full = (root if same.samefile(root) else same.resolve()) / full.relative_to(same)
     if not full.is_relative_to(root):
         raise Refused(f"{name}: outside the project")
+    # normpath dropped any "..". If that changed which file is meant, a link was involved.
+    if ".." in Path(name).parts and os.path.realpath(name) != os.path.realpath(full):
+        raise Refused(f"{name}: '..' after a symlink, not supported")
     rel = full.relative_to(root)
     parts = [part.lower() for part in rel.parts]  # disks may ignore case
     if not parts or ".git" in parts or parts[0] == ".simplify-swarm":
