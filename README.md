@@ -126,6 +126,14 @@ cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references \
   hermes-simplify-swarm/scripts <your-harness-skill-dir>/simplify-swarm/
 ```
 
+To update an existing copy, run these from the folder that holds your clone:
+
+```bash
+git -C hermes-simplify-swarm pull
+cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references \
+  hermes-simplify-swarm/scripts <your-harness-skill-dir>/simplify-swarm/
+```
+
 Check your harness's documentation for where it loads skills from. No
 config or packages to install. The undo tool uses Python 3.10 or newer; without it,
 the skill saves copies by hand instead.

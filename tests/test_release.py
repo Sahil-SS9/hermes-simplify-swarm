@@ -43,6 +43,24 @@ class ReleaseTests(RepoCopyTestCase):
                                    cwd=project, capture_output=True, text=True)
             self.assertEqual(saved.returncode, 0, saved.stderr)
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell commands")
+    def test_readme_update_steps(self) -> None:
+        section = read("README.md").split("## Installation", 1)[1].split("\n## ", 1)[0]
+        blocks = re.findall(r"```bash\n(.*?)```", section, re.S)
+        self.assertEqual(len(blocks), 2, "expected an install block and an update block")
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            self.repo.rename(work / "hermes-simplify-swarm")
+            skill = work / "skills/simplify-swarm"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("old\n")
+            pull, copy = blocks[1].split("\n", 1)
+            self.assertEqual(pull, "git -C hermes-simplify-swarm pull")
+            subprocess.run(["sh", "-ec", copy.replace("<your-harness-skill-dir>", str(work / "skills"))],
+                           cwd=work, check=True, capture_output=True)
+            self.assertEqual((skill / "SKILL.md").read_text(encoding="utf-8"), read("SKILL.md"))
+            self.assertTrue((skill / "scripts/snapshot.py").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

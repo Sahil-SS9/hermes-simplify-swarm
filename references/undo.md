@@ -30,9 +30,13 @@ Whatever a restore replaces is kept, and the command prints where.
 
 ## Without Python
 
-1. Before editing, copy each file you will touch to a folder outside the project.
-   Note which files did not exist yet.
-2. To undo, first confirm nobody has changed the file since your edit. Then copy
-   the saved version back, and delete only the files you created.
+1. Before editing, make a new empty folder outside the project for this batch. Copy
+   each file you will touch into it, keeping its path inside the project, so two
+   files with the same name do not overwrite each other. Note which files did not
+   exist yet.
+2. Straight after editing, copy your edited versions into a second folder the same way.
+3. To undo, first compare each file with your edited copy. If they differ, someone
+   changed it after you: stop and ask the user. Otherwise copy the saved version
+   back, and delete only the files you created.
 
 If neither method is possible, do not apply changes. Report the findings instead.
