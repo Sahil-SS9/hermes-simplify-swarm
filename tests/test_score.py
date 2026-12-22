@@ -7,10 +7,10 @@ from helpers import RepoCopyTestCase, run_script
 
 
 class ScoreTests(RepoCopyTestCase):
-    def score(self, findings: list[dict]):
+    def score(self, findings: list[dict], *options: str):
         path = self.repo / "findings.json"
         path.write_text(json.dumps({"findings": findings}), encoding="utf-8")
-        return run_script(self.repo, "score.py", str(path))
+        return run_script(self.repo, "score.py", str(path), *options)
 
     def sample(self) -> list[dict]:
         text = (self.repo / "evals/findings.sample.json").read_text(encoding="utf-8")
@@ -36,6 +36,15 @@ class ScoreTests(RepoCopyTestCase):
         precision, recall = self.total_row(result.stdout)[-3:-1]
         self.assertLess(float(precision), 1.0)
         self.assertEqual(recall, "1.00")
+
+    def test_report_that_finds_nothing_real_fails(self) -> None:
+        wrong = {"language": "python", "category": "naming", "subcategory": "invented"}
+        self.assertEqual(self.score([wrong]).returncode, 1)
+
+    def test_threshold_can_be_lowered(self) -> None:
+        partial = self.sample()[1:]
+        self.assertEqual(self.score(partial).returncode, 1)
+        self.assertEqual(self.score(partial, "--min-f1", "0.9").returncode, 0)
 
     def test_empty_report_fails(self) -> None:
         self.assertEqual(self.score([]).returncode, 1)

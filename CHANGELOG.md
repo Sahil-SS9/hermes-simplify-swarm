@@ -6,6 +6,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- `scripts/score.py` now fails when the score is below `--min-f1` (default 1.0).
+
 ## [2.0.1] - 2026-12-22
 
 If you installed 2.0.0, please update: a failed cleanup could discard uncommitted

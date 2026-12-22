@@ -36,6 +36,9 @@ models on purpose). They are inputs for analysis, not execution.
 
 ## Scoring
 
+The script exits 1 when the total F1 is below `--min-f1` (default 1.0), so it can
+block a change. Use a lower number to compare real swarm runs.
+
 `scripts/score.py` compares a findings report to the manifest and reports
 precision, recall, and F1 per language and overall.
 

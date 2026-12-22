@@ -3,7 +3,7 @@
 
 Usage:
     python3 scripts/score.py evals/findings.sample.json
-    python3 scripts/score.py /path/to/my-findings.json
+    python3 scripts/score.py /path/to/my-findings.json --min-f1 0.8
 
 The findings file is a JSON object with a top-level "findings" array. Each entry
 needs at least: "language", "category", "subcategory" (an optional "file" is
@@ -13,11 +13,13 @@ instance-level recall. Negative fixtures (clean code, red-herring guards) must
 produce zero findings; any finding on one is a false positive. See
 evals/README.md for the rationale.
 
-Stdlib-only. Exit 0 on success, 1 on missing/empty findings.
+Stdlib-only. Exit 0 if the total F1 reaches --min-f1 (default 1.0), otherwise 1,
+also for missing or empty findings.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -76,12 +78,13 @@ def check_negative_fixtures(manifest: dict, items: list[dict]) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: python3 scripts/score.py <findings.json>")
-        return 1
+    parser = argparse.ArgumentParser(description="Score a findings report.")
+    parser.add_argument("findings")
+    parser.add_argument("--min-f1", type=float, default=1.0, help="lowest total F1 that passes")
+    args = parser.parse_args()
 
     manifest = load_manifest()
-    items = load_findings(sys.argv[1])
+    items = load_findings(args.findings)
 
     if not items:
         print("no findings in input")
@@ -129,6 +132,10 @@ def main() -> int:
 
     check_negative_fixtures(manifest, items)
 
+    total = f1(tp, tr)
+    if total < args.min_f1:
+        print(f"\nFAIL: total F1 {total:.2f} is below {args.min_f1:.2f}")
+        return 1
     return 0
 
 
