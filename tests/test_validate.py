@@ -76,7 +76,11 @@ class ValidateTests(RepoCopyTestCase):
                         "{project_test_command} 2>&1 \\\n  | tail -5", "pytest 2>&1 | tail -5",
                         "npm test | tail -20", "cargo test | grep FAILED",
                         "npx jest | tail", "python -m unittest | tail", "make test | tail",
-                        "npm run build | tail", "tsc --noEmit | head"):
+                        "npm run build | tail", "tsc --noEmit | head",
+                        "| Run | `{project_test_command} 2>&1 \\| tail -5` |",
+                        "| Run | {project_build_command} \\| tail |",
+                        "| Run | `pytest | tail` |",
+                        "| Run | npm test \\| head |"):
             with self.subTest(command=command):
                 path = self.repo / "SKILL.md"
                 original = path.read_text(encoding="utf-8")

@@ -221,20 +221,22 @@ def check_no_discard_commands() -> None:
 # `tests | tail` and `tests || true` report the second command, so a failing
 # suite looks green.
 HIDDEN_EXIT_RE = re.compile(
-    r"^(?!\s*\|)[^\n]*?"  # a line starting with a pipe is a Markdown table row
     r"(?:(\{project_\w+_command\})[^\n`]*[|;]"
     r"|\b(pytest|unittest|jest|vitest|tox|tsc|make (?:test|check|build)"
     r"|(?:npm|pnpm|yarn|bun)(?: run)? (?:test|build)|(?:go|cargo) (?:test|build|check))\b"
-    r"[^\n`]*\|)",
-    re.M,
+    r"[^\n`]*\|)"
 )
+# In a table row a pipe is a cell border, unless it is escaped or inside code.
+ROW_RE = re.compile(r"^[ \t]*\|.*", re.M)
+BORDER_RE = re.compile(r"(`[^`\n]*`)|(?<!\\)\|")
 
 
 def check_no_hidden_exit_codes() -> None:
     for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
         if not f.is_file():
             continue
-        for m in HIDDEN_EXIT_RE.finditer(joined_lines(f)):
+        text = ROW_RE.sub(lambda row: BORDER_RE.sub(lambda m: m[1] or "`", row[0]), joined_lines(f))
+        for m in HIDDEN_EXIT_RE.finditer(text):
             err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1) or m.group(2)}")
 
 
