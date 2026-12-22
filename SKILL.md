@@ -288,18 +288,17 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
   comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
-# After applying all SAFE changes. {project_test_folder} is where the tests are normally
-# run from (repository root or package), not where the test files are. The brackets
-# bring the shell back to the top. Run every later check the same way.
-(cd {project_test_folder} && {project_test_command})
+# {project_test_folder} is where the tests are normally run from (repository root or
+# package), not where the test files are. Run every later check the same way.
+# Before any edit, then again after all SAFE changes:
+(cd {project_test_folder} && python3 <skill-dir>/scripts/testgate.py before --state <outside>/tests.json -- "{project_test_command}")
+(cd {project_test_folder} && python3 <skill-dir>/scripts/testgate.py after --state <outside>/tests.json -- "{project_test_command}")
 ```
 
-Judge the result by the command's own exit code. Do not pipe it through `tail` or
-`grep`: the pipe reports their success, so a failing suite looks green.
-
-If no test command exists: fall back to a syntax check + import-and-instantiate
-smoke test. If any check fails: restore the SAFE snapshot, report which change
-caused the failure, and ask the user before going on to CAREFUL.
+If `before` fails, apply nothing and say the tests already fail. If `after` fails:
+restore the SAFE snapshot, report which change caused it, and ask the user before going
+on to CAREFUL. With no tests, or exit 3, apply only edits the user picks by name and
+label them unproven. Details: [`references/verification.md`](references/verification.md).
 
 **Tier 2 — CAREFUL (apply with verification), one file at a time:**
 - Rename variables (confirm not an exported/public symbol first)
@@ -313,7 +312,7 @@ caused the failure, and ask the user before going on to CAREFUL.
 for each file with CAREFUL findings:
     1. Snapshot the file, plus every other file the changes touch (e.g. call sites)
     2. Apply all CAREFUL changes for that file, then seal the snapshot
-    3. Run tests from {project_test_folder}, as above
+    3. Run the test check with `after`, as above
     4. If pass → keep the change (commit it only under the rule below)
     5. If fail → restore the snapshot, skip, continue
 ```
@@ -347,17 +346,9 @@ apply, modify, or ignore.
 
 ### Step 5 — Final Verification (verification ladder)
 
-Make the strongest rung the project supports pass, working up from the cheapest. Run
-each from its usual folder, in brackets as in Tier 1, so a test runner cannot find
-nothing and pass:
-
-1. **Syntax** — `ast.parse` / `tsc --noEmit` / `go build` / `cargo check` (no parse errors)
-2. **Smoke** — import and instantiate the changed module
-3. **Unit** — `{project_test_command}`
-4. **Integration** — tests exercising cross-module paths
-5. **Build / deploy** — `{project_build_command}` / lint / typecheck
-
-All must pass. If any fail, restore the last tier's snapshots, newest first, and report.
+Climb the verification ladder in [`references/verification.md`](references/verification.md):
+syntax, smoke, unit, integration, then build. All that apply must pass. If any fails,
+restore the last tier's snapshots, newest first, and report.
 
 ### Terminal states
 
