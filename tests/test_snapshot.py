@@ -119,6 +119,19 @@ class RestoreTests(SnapshotCase):
         self.run_tool("restore", sid)
         self.assertEqual(path.stat().st_mode & 0o777, 0o755)
 
+    @unittest.skipUnless(hasattr(os, "chown"), "POSIX ownership")
+    def test_undo_as_root_keeps_the_owner(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        info = path.stat()
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        tool = load_tool()
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        with mock.patch.object(os, "geteuid", return_value=0), mock.patch.object(os, "chown") as chown:
+            tool.restore(self.root, store.parent, sid, False)
+        chown.assert_called_once_with(path, info.st_uid, info.st_gid)
+
     def test_paths_are_relative_to_the_current_folder(self) -> None:
         path = self.write("pkg/a.py", b"mine\n")
         sid = self.run_tool("save", "a.py", cwd=self.root / "pkg").splitlines()[-1]

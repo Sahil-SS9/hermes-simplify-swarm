@@ -168,6 +168,7 @@ def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:
             write_atomic(store / "saved" / str(i), data, 0o600)
             entry["before"] = hashlib.sha256(data).hexdigest()
             entry["mode"] = mode_of(path)
+            entry["owner"] = [path.stat().st_uid, path.stat().st_gid]
         else:
             entry["new_dirs"] = [p.relative_to(root).as_posix() for p in path.parents
                                  if p.is_relative_to(root) and not exists(p)]
@@ -214,6 +215,8 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
             if entry["before"]:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])
+                if hasattr(os, "geteuid") and os.geteuid() == 0:
+                    os.chown(path, *entry["owner"])  # the new file would belong to root
             else:
                 path.unlink(missing_ok=True)
         except (Refused, OSError) as exc:
