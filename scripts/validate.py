@@ -194,10 +194,10 @@ def check_no_directive_injection() -> None:
 
 # The swarm runs on uncommitted changes, so these would delete the user's work.
 DISCARD_RE = re.compile(
-    r"\bgit\b[^`\n]*? (?:"
-    r"checkout --|checkout\b[^`\n]*? (?:--(?!\S)|--force\b|-[a-z]*f[a-z]*\b|\.)"
-    r"|switch\b[^`\n]*? (?:--force\b|-[a-z]*f[a-z]*\b|--discard-changes\b)"
-    r"|reset\b[^`\n]*--hard"
+    r"\bgit(?: +-[\w-]+(?:[= ][^\s-]\S*)?){0,4} +(?:"  # options may come first: git -C . reset
+    r"checkout --|checkout\b[^`\n]{0,200}? (?:--(?!\S)|--force\b|-[a-z]*f[a-z]*\b|\.)"
+    r"|switch\b[^`\n]{0,200}? (?:--force\b|-[a-z]*f[a-z]*\b|--discard-changes\b)"
+    r"|reset\b[^`\n]{0,200}?--(?:hard|merge)"
     r"|(?:restore|clean|stash|checkout-index|read-tree|rm)\b"
     r")[^`\n]*"
 )
@@ -222,9 +222,10 @@ def check_no_discard_commands() -> None:
 # suite looks green.
 HIDDEN_EXIT_RE = re.compile(
     r"^(?!\s*\|)[^\n]*?"  # a line starting with a pipe is a Markdown table row
-    r"(\{project_\w+_command\}|\b(?:pytest|unittest|jest|vitest|tox|tsc|make (?:test|check|build)"
-    r"|(?:npm|pnpm|yarn|bun)(?: run)? (?:test|build)|(?:go|cargo) (?:test|build|check))\b)"
-    r"[^\n`]*[|;]",
+    r"(?:(\{project_\w+_command\})[^\n`]*[|;]"
+    r"|\b(pytest|unittest|jest|vitest|tox|tsc|make (?:test|check|build)"
+    r"|(?:npm|pnpm|yarn|bun)(?: run)? (?:test|build)|(?:go|cargo) (?:test|build|check))\b"
+    r"[^\n`]*\|)",
     re.M,
 )
 
@@ -234,7 +235,7 @@ def check_no_hidden_exit_codes() -> None:
         if not f.is_file():
             continue
         for m in HIDDEN_EXIT_RE.finditer(joined_lines(f)):
-            err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1)}")
+            err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1) or m.group(2)}")
 
 
 # --- main ---------------------------------------------------------------------

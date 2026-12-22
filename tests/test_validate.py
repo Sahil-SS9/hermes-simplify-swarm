@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import unittest
 
 from helpers import RepoCopyTestCase, run_script
@@ -58,13 +59,20 @@ class ValidateTests(RepoCopyTestCase):
                     self.assert_rejected("discards uncommitted work")
                     path.write_text(original, encoding="utf-8")
 
+    def test_very_long_lines_are_checked_quickly(self) -> None:
+        self.append("references/corrections.md", "\n" + "git checkout x " * 700 + "\n")
+        started = time.monotonic()
+        run_script(self.repo, "validate.py")
+        self.assertLess(time.monotonic() - started, 5)
+
     def test_harmless_git_commands_are_allowed(self) -> None:
         self.append("SKILL.md", "\n`git checkout main`, `git switch main`, `git diff --cached`, `git blame`\n")
         self.assertEqual(run_script(self.repo, "validate.py").returncode, 0)
 
     def test_commands_that_hide_a_failing_check(self) -> None:
         for command in ("{project_test_command} 2>&1 | tail -5", "{project_build_command} | tail",
-                        "{project_test_command} || true", "{project_test_command}; echo done",
+                        "{project_test_command} || true", "{project_test_command} > out.txt; tail out.txt",
+                        "{project_test_command}; echo done",
                         "{project_test_command} 2>&1 \\\n  | tail -5", "pytest 2>&1 | tail -5",
                         "npm test | tail -20", "cargo test | grep FAILED",
                         "npx jest | tail", "python -m unittest | tail", "make test | tail",
@@ -78,7 +86,9 @@ class ValidateTests(RepoCopyTestCase):
 
     def test_checks_that_keep_their_exit_code_are_allowed(self) -> None:
         self.append("SKILL.md", "\n{project_test_command} && {project_build_command}\n"
-                    "`pytest` | `npm test`\n| Python | pytest | covered |\n")
+                    "`pytest` | `npm test`\n| Python | pytest | covered |\n"
+                    "Use git to confirm the tree is clean. Run pytest; then report.\n"
+                    "git will not restore it for you\n")
         self.assertEqual(run_script(self.repo, "validate.py").returncode, 0)
 
 
