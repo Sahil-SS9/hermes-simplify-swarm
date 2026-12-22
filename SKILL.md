@@ -333,11 +333,9 @@ uncommitted and say so. Stage by file name; use "simplify(clarity): {description
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
 an export or public API. If it is, escalate to RISKY tier.
 
-**Concurrency fixes:** when a CAREFUL finding involves a race on shared mutable
-state (e.g. lock scope), use the patterns in
+**Concurrency fixes** (a race on shared state, lock scope): use
 [`references/concurrency-fix-patterns.md`](references/concurrency-fix-patterns.md).
-The most common: extract shared data under lock, process outside lock, write
-results under lock. Do not hold a lock during CPU-bound or I/O-bound work.
+Do not hold a lock during CPU-bound or I/O-bound work.
 
 **Tier 3 — RISKY (flag for review, do NOT auto-apply):**
 - N+1 query restructuring

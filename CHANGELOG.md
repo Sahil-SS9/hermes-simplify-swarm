@@ -14,6 +14,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   already fail, and without proof applies only edits you pick by name.
 
 ### Changed
+- Analysis agents may not write build output into the project, and the skill checks
+  that they wrote nothing.
 - `scripts/score.py` now fails when the score is below `--min-f1` (default 1.0).
 
 ## [2.0.1] - 2026-12-22
