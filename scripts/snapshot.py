@@ -217,7 +217,9 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
             if exists(path):
                 data = path.read_bytes()
                 write_atomic(replaced / str(i), data, stat.S_IMODE(path.stat().st_mode))
-                if path.read_bytes() != data or hashlib.sha256(data).hexdigest() != checked[i]:
+                # Hash first: it keeps the gap between the last read and the replace short.
+                if (hashlib.sha256(data).hexdigest() not in (checked[i], entry["before"])
+                        or path.read_bytes() != data):
                     raise Refused(f"{entry['path']}: changed during the restore")
             if entry["before"]:
                 path.parent.mkdir(parents=True, exist_ok=True)

@@ -272,6 +272,20 @@ class RefusalTests(SnapshotCase):
         kept = Path(self.run_tool("restore", sid, "--force").split(": ", 1)[1])
         self.assertEqual((kept / "0").stat().st_mode & 0o777, 0o755)
 
+    def test_one_file_listed_twice(self) -> None:
+        # On a disk that ignores capitals, "a.py" and "A.py" are one file.
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        record = json.loads((store / "record.json").read_text())
+        record["files"].append(record["files"][0])
+        (store / "record.json").write_text(json.dumps(record))
+        (store / "saved" / "1").write_bytes(b"mine\n")
+        self.run_tool("restore", sid)
+        self.assertEqual(path.read_bytes(), b"mine\n")
+
     def test_edit_that_lands_during_the_restore(self) -> None:
         path = self.write("a.py", b"mine\n")
         sid = self.save("a.py")
