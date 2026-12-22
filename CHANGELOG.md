@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   already fail, and without proof applies only edits you pick by name.
 
 ### Changed
+- The Hygiene agent has to search and record its evidence before calling code dead.
 - Agreement between agents raises a finding's priority. It no longer moves it to
   the SAFE tier.
 - All three agents report findings in one format, now with an `evidence` field.

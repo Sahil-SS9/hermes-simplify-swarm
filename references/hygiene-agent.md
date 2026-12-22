@@ -26,6 +26,16 @@ Scan for and report:
 3. Check if it's part of a public API (exported from an index/barrel file).
 4. If you're unsure, tag it `confidence: "low"` — the consolidator will escalate to RISKY.
 
+**Before reporting something as dead**, and put the result in `evidence`:
+
+- Run the project's own unused-symbol check if it has one that writes nothing
+  (for TypeScript, `tsc --noEmit --noUnusedLocals --noUnusedParameters`).
+- Search whole words across source, clients, scripts, fixtures and tests.
+- Look for string-based imports, reflection, registries and public contracts.
+- For an export used only inside its own file, suggest making it private, not deleting it.
+- A test file that only imports something still counts as a test: check its history
+  before calling it dead weight.
+
 ### 2. AI Slop Detection
 
 AI-generated code often contains telltale patterns that a human wouldn't write. Flag these:
