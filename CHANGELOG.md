@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-22
+
+If you installed 2.0.0, please update: a failed cleanup could discard uncommitted
+edits. The install steps now copy `scripts/` as well.
+
 ### Added
 - Unit tests for the validator and scorer, run in CI.
 - `scripts/snapshot.py` saves files before they are edited and undoes only those

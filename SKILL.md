@@ -1,7 +1,7 @@
 ---
 name: simplify-swarm
 description: Use after writing or modifying code to simplify it with three parallel read-only agents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
-version: 2.0.0
+version: 2.0.1
 author: Sahil Saghir (Sahil-SS9)
 license: MIT
 ---
@@ -265,7 +265,8 @@ changes and escalate.
 
 **Save before you edit.** The files usually hold the user's uncommitted work.
 Before each batch of edits, snapshot every file it will touch, and undo only from
-that snapshot. Never reset files with git. Steps: [`references/undo.md`](references/undo.md).
+that snapshot. Never reset files with git. Use `scripts/snapshot.py`; the steps, and a
+way without Python, are in [`references/undo.md`](references/undo.md).
 
 The tiers track reversibility: SAFE changes are trivially reversible (pure
 deletions), CAREFUL changes are reversible with test coverage (renames,

@@ -27,6 +27,9 @@ across sessions and evade detection).
   allows it, by granting the analysis workers read-only tools.
 - **Human-in-the-loop application.** No tier — including SAFE — is applied until
   the user approves the consolidation report.
+- **Undo touches only its own edits.** Files are saved before editing and restored
+  from that copy. The undo tool works only on regular files inside the project,
+  refuses symlinks, and stops if a file changed after the swarm's edit.
 - **Deterministic gate.** `python3 scripts/validate.py` rejects structural
   violations (malformed frontmatter, broken links) and directive-injection
   patterns before merge.

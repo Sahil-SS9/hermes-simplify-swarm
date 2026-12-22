@@ -1,7 +1,7 @@
 # Simplify Swarm — Multi-Agent Code Simplification
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.1-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/Sahil-SS9/hermes-simplify-swarm/actions/workflows/validate.yml/badge.svg)](https://github.com/Sahil-SS9/hermes-simplify-swarm/actions/workflows/validate.yml)
 
 Most code simplification tools check for style and lint violations. Simplify
@@ -97,6 +97,10 @@ Nothing is applied — including SAFE — until you answer. The only exceptions 
 explicit pre-authorisation ("simplify and apply everything safe") or
 `auto_apply: true` in the project config (see [Configuration](#configuration)).
 
+**Your unfinished work stays yours.** The swarm saves each file before editing it. If
+a test fails, it undoes its own edits and leaves your uncommitted changes in place. It
+does not commit unless you ask and your tree was clean when it started.
+
 ## Supported languages
 
 | Language | Coverage |
@@ -112,16 +116,19 @@ Per-language detector catalogues live in
 
 ## Installation
 
-Simplify Swarm follows the open Agent Skills standard — a `SKILL.md` plus a
-`references/` directory. Install it wherever your harness loads skills:
+Simplify Swarm follows the open Agent Skills standard: a `SKILL.md` plus
+`references/` and `scripts/` folders. Install it wherever your harness loads skills:
 
 ```bash
 git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git
-cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references <your-harness-skill-dir>/simplify-swarm/
+mkdir -p <your-harness-skill-dir>/simplify-swarm
+cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references \
+  hermes-simplify-swarm/scripts <your-harness-skill-dir>/simplify-swarm/
 ```
 
 Check your harness's documentation for where it loads skills from. No
-dependencies, no config required.
+config or packages to install. The undo tool uses Python 3.10 or newer; without it,
+the skill saves copies by hand instead.
 
 ## Quick start
 
