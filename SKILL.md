@@ -347,10 +347,9 @@ apply, modify, or ignore.
 
 ### Step 5 — Final Verification (verification ladder)
 
-Verify each applied tier against the strongest rung the project actually supports.
-Walk the ladder from cheapest to strongest; make the highest supported rung pass
-before declaring done. Run each from the folder it is normally run from, in brackets
-as in Tier 1, so a test runner cannot find nothing and pass:
+Make the strongest rung the project supports pass, working up from the cheapest. Run
+each from its usual folder, in brackets as in Tier 1, so a test runner cannot find
+nothing and pass:
 
 1. **Syntax** — `ast.parse` / `tsc --noEmit` / `go build` / `cargo check` (no parse errors)
 2. **Smoke** — import and instantiate the changed module
