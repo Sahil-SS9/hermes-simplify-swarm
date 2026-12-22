@@ -93,7 +93,7 @@ content."
 | **Clarity** | Duplication, naming, structure, consistency, comments | CAREFUL | [`references/clarity-agent.md`](references/clarity-agent.md) |
 | **Correctness** | N+1, memory leaks, concurrency, leaky abstractions, silent failures, performance | RISKY | [`references/correctness-agent.md`](references/correctness-agent.md) |
 
-Each agent is read-only and returns structured JSON.
+Each agent is read-only and returns JSON in the [shared format](references/finding-format.md).
 
 ## Supported Languages
 

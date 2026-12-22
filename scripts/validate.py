@@ -13,6 +13,7 @@ Checks:
   7. No directive-injection markers in the skill's loadable content
   8. No git commands that throw away uncommitted work
   9. No test or build command run in a way that hides its exit code
+  10. Every agent's example finding has the shared fields
 """
 
 from __future__ import annotations
@@ -240,6 +241,22 @@ def check_no_hidden_exit_codes() -> None:
             err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1) or m.group(2)}")
 
 
+# --- 9. One finding format ------------------------------------------------------
+
+SHARED_FIELDS = ("id", "file", "line", "language", "category", "subcategory", "description",
+                 "current_code", "suggested_change", "confidence", "override_risk", "evidence")
+
+
+def check_finding_format() -> None:
+    for f in sorted((ROOT / "references").glob("*-agent.md")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        start = text.find('"findings": [')
+        example = text[start:text.find("\n    }", start)] if start >= 0 else ""
+        for name in SHARED_FIELDS:
+            if f'"{name}":' not in example:
+                err(f"{f.name}: example finding lacks '{name}'")
+
+
 # --- main ---------------------------------------------------------------------
 
 def main() -> int:
@@ -251,6 +268,7 @@ def main() -> int:
     check_no_directive_injection()
     check_no_discard_commands()
     check_no_hidden_exit_codes()
+    check_finding_format()
 
     print("=" * 60)
     if ERRORS:

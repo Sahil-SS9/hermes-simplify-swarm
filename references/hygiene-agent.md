@@ -60,6 +60,8 @@ This is the PROACTIVE part of your job. Instead of just flagging problems, find 
 
 ## Output Format
 
+The shared fields are defined in the skill's finding format; fill every one.
+
 Return ONLY this exact JSON structure. No other text.
 
 ```json
@@ -71,11 +73,13 @@ Return ONLY this exact JSON structure. No other text.
       "id": "hyg-001",
       "file": "path/to/file.ts",
       "line": 42,
+      "language": "typescript | javascript | python | go | rust",
       "category": "dead_code | ai_slop | redundant_abstraction | stale_state | utility_discovery",
       "subcategory": "unused_import | unused_variable | unused_export | unreachable_branch | commented_code | stale_flag | unused_dep | extra_comment | defensive_check | any_cast | inconsistent_pattern | pass_through | single_use_helper | unnecessary_indirection | over_engineered | duplicate_state | abandoned_state | unsynchronized_cache | existing_utility | consolidation_opportunity",
       "description": "One-line description of what was found",
       "current_code": "The problematic code snippet",
       "suggested_change": "What to do about it (or null if just flagging)",
+      "evidence": "What you checked: the search and its result, or the call sites read",
       "confidence": "high | medium | low",
       "override_risk": "SAFE | CAREFUL | RISKY"
     }

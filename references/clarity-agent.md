@@ -61,6 +61,8 @@ Scan for and report:
 
 ## Output Format
 
+The shared fields are defined in the skill's finding format; fill every one.
+
 Return ONLY this exact JSON structure. No other text.
 
 ```json
@@ -72,11 +74,13 @@ Return ONLY this exact JSON structure. No other text.
       "id": "cla-001",
       "file": "path/to/file.ts",
       "line": 15,
+      "language": "typescript | javascript | python | go | rust",
       "category": "duplication | naming | structure | consistency | comments",
       "subcategory": "repeated_logic | repeated_conditional | copy_paste | duplicate_type | repeated_error_handling | generic_name | abbreviated_name | misleading_name | inconsistent_term | single_letter | hungarian | nested_ternary | deep_nesting | long_function | boolean_flag | god_object | complex_conditional | magic_number | mixed_patterns | import_style | broken_convention | error_handling_style | what_comment | stale_comment | missing_why | todo_fixme | commented_code",
       "description": "One-line description of the issue",
       "current_code": "The problematic code snippet",
       "suggested_change": "Specific improvement with rationale",
+      "evidence": "What you checked: the search and its result, or the call sites read",
       "confidence": "high | medium | low",
       "override_risk": "SAFE | CAREFUL | RISKY",
       "is_public_api": true

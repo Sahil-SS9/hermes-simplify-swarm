@@ -183,6 +183,8 @@ grep -rn "defer.*Close" --include="*.go"  # Verify close coverage
 
 ## Output Format
 
+The shared fields are defined in the skill's finding format; fill every one.
+
 Return ONLY this exact JSON structure. No other text.
 
 ```json
@@ -200,6 +202,7 @@ Return ONLY this exact JSON structure. No other text.
       "description": "One-line description of the issue with concrete impact",
       "current_code": "The problematic code snippet",
       "suggested_change": "Specific fix with rationale",
+      "evidence": "What you checked: the search and its result, or the call sites read",
       "confidence": "high | medium | low",
       "override_risk": "SAFE | CAREFUL | RISKY",
       "has_test_coverage": true,
