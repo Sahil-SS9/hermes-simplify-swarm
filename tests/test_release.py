@@ -55,7 +55,8 @@ class ReleaseTests(RepoCopyTestCase):
             skill.mkdir(parents=True)
             (skill / "SKILL.md").write_text("old\n")
             pull, copy = blocks[1].split("\n", 1)
-            self.assertEqual(pull, "git -C hermes-simplify-swarm pull")
+            # "&&" matters: without it a failed pull would reinstall the old version.
+            self.assertEqual(pull, "git -C hermes-simplify-swarm pull && \\")
             subprocess.run(["sh", "-ec", copy.replace("<your-harness-skill-dir>", str(work / "skills"))],
                            cwd=work, check=True, capture_output=True)
             self.assertEqual((skill / "SKILL.md").read_text(encoding="utf-8"), read("SKILL.md"))

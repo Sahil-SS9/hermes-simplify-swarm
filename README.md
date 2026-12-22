@@ -129,7 +129,7 @@ cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references \
 To update an existing copy, run these from the folder that holds your clone:
 
 ```bash
-git -C hermes-simplify-swarm pull
+git -C hermes-simplify-swarm pull && \
 cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references \
   hermes-simplify-swarm/scripts <your-harness-skill-dir>/simplify-swarm/
 ```
