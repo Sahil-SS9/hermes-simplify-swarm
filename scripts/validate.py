@@ -12,6 +12,7 @@ Checks:
   6. No machine-local paths in the skill's loadable content (SKILL.md, references)
   7. No directive-injection markers in the skill's loadable content
   8. No git commands that throw away uncommitted work
+  9. No test or build command piped in a way that hides its exit code
 """
 
 from __future__ import annotations
@@ -205,6 +206,20 @@ def check_no_discard_commands() -> None:
             err(f"{f.relative_to(ROOT)}: discards uncommitted work -> {m.group(0)}")
 
 
+# --- 8. No hidden exit codes ----------------------------------------------------
+
+# `tests | tail` reports the exit code of tail, so a failing suite looks green.
+PIPED_CHECK_RE = re.compile(r"(\{project_\w+_command\})[^\n`]*(?<!\|)\|(?!\|)")
+
+
+def check_no_hidden_exit_codes() -> None:
+    for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
+        if not f.is_file():
+            continue
+        for m in PIPED_CHECK_RE.finditer(f.read_text(encoding="utf-8", errors="ignore")):
+            err(f"{f.relative_to(ROOT)}: a pipe hides the exit code of {m.group(1)}")
+
+
 # --- main ---------------------------------------------------------------------
 
 def main() -> int:
@@ -215,6 +230,7 @@ def main() -> int:
     check_no_machine_paths()
     check_no_directive_injection()
     check_no_discard_commands()
+    check_no_hidden_exit_codes()
 
     print("=" * 60)
     if ERRORS:

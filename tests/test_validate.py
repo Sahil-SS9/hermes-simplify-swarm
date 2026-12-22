@@ -55,6 +55,12 @@ class ValidateTests(RepoCopyTestCase):
         self.append("SKILL.md", "\n`git checkout main`, `git diff --cached`, `git blame`\n")
         self.assertEqual(run_script(self.repo, "validate.py").returncode, 0)
 
+    def test_piped_check_command_hides_failure(self) -> None:
+        for name in ("project_test_command", "project_build_command"):
+            with self.subTest(name=name):
+                self.append("SKILL.md", f"\n{{{name}}} 2>&1 | tail -5\n")
+                self.assert_rejected(f"hides the exit code of {{{name}}}")
+
 
 if __name__ == "__main__":
     unittest.main()

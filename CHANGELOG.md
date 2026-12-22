@@ -14,6 +14,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 - Undoing a failed cleanup no longer discards the user's own uncommitted edits.
   The validator now rejects instructions that would do so.
+- A failing test run can no longer look like a pass because its output was piped
+  through `tail`.
 
 ## [2.0.0] - 2026-08-16
 

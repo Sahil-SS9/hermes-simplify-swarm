@@ -285,8 +285,11 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
 
 ```bash
 # After applying all SAFE changes
-{project_test_command} 2>&1 | tail -5
+{project_test_command}
 ```
+
+Judge the result by the command's own exit code. Do not pipe it through `tail` or
+`grep`: the pipe reports their success, so a failing suite looks green.
 
 If no test command exists: fall back to a syntax check + import-and-instantiate
 smoke test. If any check fails: restore the SAFE snapshot, report which change
