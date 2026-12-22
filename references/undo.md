@@ -9,10 +9,12 @@ commit or to the index: that deletes the user's own unstaged changes too.
 `scripts/snapshot.py` ships with this skill. Run it from inside the project,
 using the skill's own path. It needs Python 3.10 or newer and nothing else.
 
-1. **Before editing**, list every file the edits will touch, including files you
-   will create and every call site of a rename:
-   `python3 <skill-dir>/scripts/snapshot.py save FILE [FILE ...]`
-   Keep the ID it prints.
+1. **Before editing**, list every file the edits will touch, including every call
+   site of a rename. Name each file you will create with `--new`:
+   `python3 <skill-dir>/scripts/snapshot.py save FILE [FILE ...] [--new FILE]`
+   Keep the ID it prints. Paths are read from the current folder, but
+   `git diff --name-only` prints them from the top of the repository, so run both
+   from there. If `save` refuses, fix the list; do not edit without a snapshot.
 2. **Straight after editing**, before running tests: `snapshot.py seal ID`
 3. **If a check fails:** `snapshot.py restore ID`
 

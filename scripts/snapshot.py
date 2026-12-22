@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Save files before the swarm edits them, and undo only those edits.
 
-    python3 scripts/snapshot.py save FILE [FILE ...]   # before editing; prints an ID
+    python3 scripts/snapshot.py save FILE [FILE ...] [--new FILE]   # before editing
     python3 scripts/snapshot.py seal ID                # straight after editing
     python3 scripts/snapshot.py restore ID [--force]   # undo
     python3 scripts/snapshot.py status ID
 
-List files you are about to create as well: restore removes them. Uncommitted
-work is part of what gets saved, and the git index is never touched.
+Save prints the ID the other commands need. Paths are read from the current
+folder. Name each file you are about to create with --new, so restore can remove
+it. Uncommitted work is part of what gets saved, and the git index is never touched.
 
 Restore checks every file before changing any. It refuses if a file changed
 after the seal, or if the snapshot was never sealed (an interrupted run); look
@@ -52,6 +53,15 @@ def locate() -> tuple[Path, Path]:
     return root, root / ".simplify-swarm"
 
 
+def exists(path: Path) -> bool:
+    """Like Path.exists, but an unreadable folder is an error, not a missing file."""
+    try:
+        path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return True
+
+
 def check_path(root: Path, rel: str) -> Path:
     """Refuse anything that is not a plain file location inside the project."""
     current = root
@@ -59,9 +69,9 @@ def check_path(root: Path, rel: str) -> Path:
         current = current / part
         if current.is_symlink():
             raise Refused(f"{rel}: symlink, not supported")
-    if current.exists() and not current.is_file():
+    if exists(current) and not current.is_file():
         raise Refused(f"{rel}: not a regular file")
-    if current.exists() and current.stat().st_nlink > 1:
+    if exists(current) and current.stat().st_nlink > 1:
         raise Refused(f"{rel}: has a second hard link, not supported")
     return current
 
@@ -78,7 +88,7 @@ def relative(root: Path, name: str) -> str:
 
 
 def digest(path: Path) -> str | None:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    return hashlib.sha256(path.read_bytes()).hexdigest() if exists(path) else None
 
 
 def write_atomic(path: Path, data: bytes, mode: int) -> None:
@@ -104,8 +114,17 @@ def load(base: Path, sid: str) -> tuple[Path, dict]:
     return store, json.loads((store / "record.json").read_text(encoding="utf-8"))
 
 
-def save(root: Path, base: Path, names: list[str]) -> str:
-    rels = list(dict.fromkeys(relative(root, n) for n in names))
+def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:
+    if not names and not new:
+        raise Refused("no files named")
+    for name in names:
+        if not exists(check_path(root, relative(root, name))):
+            raise Refused(f"{name}: no such file in {Path.cwd()}. "
+                          "For a file you are about to create, use --new")
+    for name in new:
+        if exists(check_path(root, relative(root, name))):
+            raise Refused(f"{name}: already exists, so name it without --new")
+    rels = list(dict.fromkeys(relative(root, n) for n in [*names, *new]))
     paths = [check_path(root, rel) for rel in rels]
     sid = f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
     store = base / sid
@@ -115,14 +134,14 @@ def save(root: Path, base: Path, names: list[str]) -> str:
     files = []
     for i, (rel, path) in enumerate(zip(rels, paths)):
         entry = {"path": rel, "before": None}
-        if path.exists():
+        if exists(path):
             data = path.read_bytes()
             write_atomic(store / "saved" / str(i), data, 0o600)
             entry["before"] = hashlib.sha256(data).hexdigest()
             entry["mode"] = path.stat().st_mode & 0o7777
         else:
             entry["new_dirs"] = [p.relative_to(root).as_posix() for p in path.parents
-                                 if p.is_relative_to(root) and not p.exists()]
+                                 if p.is_relative_to(root) and not exists(p)]
         files.append(entry)
     write_record(store, {"sealed": False, "files": files})
     return sid
@@ -152,7 +171,7 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
     replaced.mkdir(mode=0o700)
     for i, entry in enumerate(record["files"]):
         path = check_path(root, entry["path"])
-        if path.exists():
+        if exists(path):
             write_atomic(replaced / str(i), path.read_bytes(), 0o600)
         if entry["before"]:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -170,7 +189,8 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Save files before edits; undo only those edits.")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("save").add_argument("files", nargs="+")
+    sub.add_parser("save").add_argument("files", nargs="*")
+    sub.choices["save"].add_argument("--new", action="append", default=[], metavar="FILE")
     for name in ("seal", "restore", "status"):
         sub.add_parser(name).add_argument("id")
     sub.choices["restore"].add_argument("--force", action="store_true")
@@ -178,7 +198,7 @@ def main() -> int:
     try:
         root, base = locate()
         if args.command == "save":
-            print(save(root, base, args.files))
+            print(save(root, base, args.files, args.new))
         elif args.command == "seal":
             seal(root, base, args.id)
         elif args.command == "restore":

@@ -82,7 +82,7 @@ class RestoreTests(SnapshotCase):
     def test_untracked_deleted_and_created_files(self) -> None:
         untracked = self.write("dir with space/new file.py", b"mine\n")
         created = self.root / "fresh/deep/helper.py"
-        sid = self.save("dir with space/new file.py", "fresh/deep/helper.py")
+        sid = self.save("dir with space/new file.py", "--new", "fresh/deep/helper.py")
         untracked.unlink()
         self.write("fresh/deep/helper.py", b"swarm\n")
         self.run_tool("seal", sid)
@@ -92,7 +92,7 @@ class RestoreTests(SnapshotCase):
         self.assertFalse((self.root / "fresh").exists())
 
     def test_created_folder_with_user_file_is_kept(self) -> None:
-        sid = self.save("fresh/helper.py")
+        sid = self.save("--new", "fresh/helper.py")
         self.write("fresh/helper.py", b"swarm\n")
         self.run_tool("seal", sid)
         mine = self.write("fresh/mine.py", b"mine\n")
@@ -125,6 +125,28 @@ class RestoreTests(SnapshotCase):
 
 
 class RefusalTests(SnapshotCase):
+    def test_name_that_matches_no_file(self) -> None:
+        # `git diff --name-only` prints paths from the top of the repo. Run from a
+        # subfolder they match nothing, and undo would have nothing to restore.
+        path = self.write("pkg/a.py", b"mine\n")
+        message = self.run_tool("save", "pkg/a.py", cwd=path.parent, ok=False)
+        self.assertIn("no such file", message)
+        for name in ("typo.py", "pkg/*.py", "pkg/a.py:4"):
+            self.assertIn("no such file", self.run_tool("save", name, ok=False))
+        self.run_tool("save", ok=False)
+
+    def test_new_file_must_not_exist_yet(self) -> None:
+        self.write("a.py", b"mine\n")
+        self.assertIn("already exists", self.run_tool("save", "--new", "a.py", ok=False))
+
+    @unittest.skipIf(os.name == "nt" or os.access("/", os.W_OK), "needs an unreadable folder")
+    def test_unreadable_folder_is_not_taken_as_missing(self) -> None:
+        folder = self.write("pkg/a.py", b"mine\n").parent
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o755)
+        self.run_tool("save", "pkg/a.py", ok=False)
+        self.run_tool("save", "--new", "pkg/a.py", ok=False)
+
     def test_later_user_edit_blocks_the_whole_restore(self) -> None:
         a, b = self.write("a.py", b"a\n"), self.write("b.py", b"b\n")
         sid = self.save("a.py", "b.py")

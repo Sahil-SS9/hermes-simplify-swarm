@@ -117,6 +117,8 @@ the three tables, and register it above. See [`CONTRIBUTING.md`](CONTRIBUTING.md
 Identify what code to analyze. Default: recently modified code in the current session.
 
 ```bash
+cd "$(git rev-parse --show-toplevel)"   # the paths below start here
+
 # Primary: staged changes
 git diff --cached --name-only 2>/dev/null
 
