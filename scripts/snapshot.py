@@ -137,7 +137,10 @@ def load(base: Path, sid: str) -> tuple[Path, dict]:
     store = base / sid
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{6}", sid) or not (store / "record.json").is_file():
         raise Refused(f"no snapshot called {sid}")
-    return store, json.loads((store / "record.json").read_text(encoding="utf-8"))
+    try:
+        return store, json.loads((store / "record.json").read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise Refused(f"{sid}: the record is damaged; saved copies are in {store}") from exc
 
 
 def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:

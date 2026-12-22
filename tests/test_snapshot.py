@@ -292,6 +292,15 @@ class RefusalTests(SnapshotCase):
         self.assertIn("damaged", self.run_tool("restore", sid, ok=False))
         self.assertEqual(path.read_bytes(), b"swarm\n")
 
+    def test_record_cut_short(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        record = Path(json.loads(self.run_tool("status", sid))["store"]) / "record.json"
+        path.write_bytes(b"swarm\n")
+        record.write_bytes(record.read_bytes()[:40])
+        self.assertIn("record is damaged", self.run_tool("restore", sid, "--force", ok=False))
+        self.assertEqual(path.read_bytes(), b"swarm\n")
+
     def test_id_cannot_point_at_another_folder(self) -> None:
         path = self.write("a.py", b"mine\n")
         sid = self.save("a.py")
