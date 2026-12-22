@@ -135,7 +135,7 @@ def write_atomic(path: Path, data: bytes, mode: int, owner: list[int] | None = N
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
         os.chmod(tmp, mode)
-        if owner and hasattr(os, "geteuid") and os.geteuid() == 0:  # it would belong to root
+        if owner and hasattr(os, "chown"):  # else it belongs to whoever runs this
             with contextlib.suppress(OSError):  # some sandboxes do not let root set owners
                 os.chown(tmp, *owner)
                 os.chmod(tmp, mode)  # chown clears setuid
