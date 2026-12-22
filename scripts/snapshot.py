@@ -21,6 +21,7 @@ Stdlib-only. Exit 0 on success, 1 on refusal.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -117,12 +118,16 @@ def mode_of(path: Path) -> int | None:
     return stat.S_IMODE(path.stat().st_mode) if exists(path) else None
 
 
-def write_atomic(path: Path, data: bytes, mode: int) -> None:
+def write_atomic(path: Path, data: bytes, mode: int, owner: list[int] | None = None) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".simplify-swarm-")
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
         os.chmod(tmp, mode)
+        if owner and hasattr(os, "geteuid") and os.geteuid() == 0:  # it would belong to root
+            with contextlib.suppress(OSError):  # some sandboxes do not let root set owners
+                os.chown(tmp, *owner)
+                os.chmod(tmp, mode)  # chown clears setuid
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
@@ -214,9 +219,7 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
                     raise Refused(f"{entry['path']}: changed during the restore")
             if entry["before"]:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])
-                if hasattr(os, "geteuid") and os.geteuid() == 0:
-                    os.chown(path, *entry["owner"])  # the new file would belong to root
+                write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"], entry["owner"])
             else:
                 path.unlink(missing_ok=True)
         except (Refused, OSError) as exc:

@@ -19,6 +19,7 @@ edits. The install steps now copy `scripts/` as well, and the README has update 
 ### Fixed
 - Undoing a failed cleanup no longer discards the user's own uncommitted edits.
   The validator now rejects instructions that would do so.
+- An undo run as root finishes even where the host does not let it set file owners.
 - A failing test run can no longer look like a pass because its output was piped
   through `tail`.
 - Cleanups are left uncommitted unless the user asks for commits and started with a

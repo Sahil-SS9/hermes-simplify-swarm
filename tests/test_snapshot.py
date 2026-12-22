@@ -122,15 +122,28 @@ class RestoreTests(SnapshotCase):
     @unittest.skipUnless(hasattr(os, "chown"), "POSIX ownership")
     def test_undo_as_root_keeps_the_owner(self) -> None:
         path = self.write("a.py", b"mine\n")
+        path.chmod(0o4755)
         info = path.stat()
         sid = self.save("a.py")
         path.write_bytes(b"swarm\n")
         self.run_tool("seal", sid)
         tool = load_tool()
         store = Path(json.loads(self.run_tool("status", sid))["store"])
-        with mock.patch.object(os, "geteuid", return_value=0), mock.patch.object(os, "chown") as chown:
+        def like_the_kernel(target, uid, gid) -> None:
+            os.chmod(target, os.stat(target).st_mode & 0o777)  # chown clears setuid
+
+        with mock.patch.object(os, "geteuid", return_value=0), \
+             mock.patch.object(os, "chown", side_effect=like_the_kernel) as chown:
             tool.restore(self.root, store.parent, sid, False)
-        chown.assert_called_once_with(path, info.st_uid, info.st_gid)
+        self.assertEqual(chown.call_args.args[1:], (info.st_uid, info.st_gid))
+        self.assertEqual(path.stat().st_mode & 0o7777, 0o4755)
+
+        path.write_bytes(b"swarm\n")
+        path.chmod(0o4755)
+        with mock.patch.object(os, "geteuid", return_value=0), \
+             mock.patch.object(os, "chown", side_effect=PermissionError):
+            tool.restore(self.root, store.parent, sid, True)
+        self.assertEqual(path.read_bytes(), b"mine\n")  # root may not set owners: still undone
 
     def test_paths_are_relative_to_the_current_folder(self) -> None:
         path = self.write("pkg/a.py", b"mine\n")
