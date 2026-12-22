@@ -19,6 +19,13 @@ GIT_ENV = {
 }
 
 
+def load_tool():
+    spec = importlib.util.spec_from_file_location("snapshot", SCRIPT)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
+
+
 class SnapshotCase(unittest.TestCase):
     use_git = True
 
@@ -227,11 +234,9 @@ class RefusalTests(SnapshotCase):
         sid = self.save("a.py")
         path.write_bytes(b"swarm\n")
         self.run_tool("seal", sid)
-        spec = importlib.util.spec_from_file_location("snapshot", SCRIPT)
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
+        tool = load_tool()
         store = Path(json.loads(self.run_tool("status", sid))["store"])
-        original = tool.write_atomic
+        original, checked = tool.write_atomic, tool.mode_of
 
         def editor_saves_after_the_copy(target: Path, data: bytes, mode: int) -> None:
             original(target, data, mode)
@@ -242,6 +247,38 @@ class RefusalTests(SnapshotCase):
             with self.assertRaisesRegex(tool.Refused, "changed during the restore"):
                 tool.restore(self.root, store.parent, sid, False)
         self.assertEqual(path.read_bytes(), b"saved by the user\n")
+        path.write_bytes(b"swarm\n")
+
+        def editor_saves_after_the_check(target: Path) -> int | None:
+            mode = checked(target)
+            path.write_bytes(b"saved by the user\n")
+            return mode
+
+        with mock.patch.object(tool, "mode_of", editor_saves_after_the_check):
+            with self.assertRaisesRegex(tool.Refused, "changed during the restore"):
+                tool.restore(self.root, store.parent, sid, False)
+        self.assertEqual(path.read_bytes(), b"saved by the user\n")
+
+    def test_file_that_vanishes_during_the_restore(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        self.run_tool("seal", sid)
+        tool = load_tool()
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        real = Path.read_bytes
+        reads = []
+
+        def vanish_on_the_restore_read(target: Path) -> bytes:
+            data = real(target)
+            if target == path:
+                reads.append(target)
+                if len(reads) == 2:
+                    path.unlink()
+            return data
+
+        with mock.patch.object(Path, "read_bytes", vanish_on_the_restore_read):
+            with self.assertRaisesRegex(tool.Refused, "stopped part way"):
+                tool.restore(self.root, store.parent, sid, False)
 
     def test_paths_outside_the_project(self) -> None:
         (self.base / "secret.txt").write_text("x")

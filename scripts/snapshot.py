@@ -191,9 +191,11 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
         raise Refused("not sealed: the run was interrupted, so later edits cannot be told "
                       "apart. Show the user the files and ask before using --force")
     # Check everything first, so a refusal changes nothing.
+    checked = []
     for i, entry in enumerate(record["files"]):
         path = check_path(root, entry["path"])
         now = (digest(path), mode_of(path))
+        checked.append(now[0])
         ours = [(entry["before"], entry.get("mode")), (entry.get("after"), entry.get("after_mode"))]
         if entry["before"] and digest(store / "saved" / str(i)) != entry["before"]:
             raise Refused(f"{entry['path']}: saved copy is damaged")
@@ -206,8 +208,8 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
             path = check_path(root, entry["path"])
             if exists(path):
                 data = path.read_bytes()
-                write_atomic(replaced / str(i), data, mode_of(path))
-                if path.read_bytes() != data:
+                write_atomic(replaced / str(i), data, stat.S_IMODE(path.stat().st_mode))
+                if path.read_bytes() != data or hashlib.sha256(data).hexdigest() != checked[i]:
                     raise Refused(f"{entry['path']}: changed during the restore")
             if entry["before"]:
                 path.parent.mkdir(parents=True, exist_ok=True)
