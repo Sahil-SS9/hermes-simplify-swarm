@@ -18,6 +18,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+
       - name: Structural validation (frontmatter, links, read-only subagents)
         run: python3 scripts/validate.py
 
