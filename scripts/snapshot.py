@@ -95,6 +95,13 @@ def check_path(root: Path, rel: str) -> Path:
     return current
 
 
+def off_limits(rel: Path) -> bool:
+    """True unless this is a plain path to a project file, relative to the root."""
+    parts = [part.lower() for part in rel.parts]  # disks may ignore case
+    return (not parts or bool(rel.anchor) or ".." in parts or ".git" in parts
+            or parts[0] == ".simplify-swarm")
+
+
 def relative(root: Path, name: str) -> str:
     # normpath, not resolve: resolving would hide a symlink from check_path
     full = Path(os.path.normpath(Path.cwd().resolve() / name))
@@ -109,8 +116,7 @@ def relative(root: Path, name: str) -> str:
     if ".." in Path(name).parts and os.path.realpath(name) != os.path.realpath(full):
         raise Refused(f"{name}: '..' after a symlink, not supported")
     rel = full.relative_to(root)
-    parts = [part.lower() for part in rel.parts]  # disks may ignore case
-    if not parts or ".git" in parts or parts[0] == ".simplify-swarm":
+    if off_limits(rel):
         raise Refused(f"{name}: not a project file")
     return rel.as_posix()
 
@@ -148,9 +154,15 @@ def load(base: Path, sid: str) -> tuple[Path, dict]:
     if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{6}", sid) or not (store / "record.json").is_file():
         raise Refused(f"no snapshot called {sid}")
     try:
-        return store, json.loads((store / "record.json").read_text(encoding="utf-8"))
+        record = json.loads((store / "record.json").read_text(encoding="utf-8"))
     except ValueError as exc:
         raise Refused(f"{sid}: the record is damaged; saved copies are in {store}") from exc
+    # Without git a project can arrive with a record someone else wrote.
+    for entry in record["files"]:
+        for name in (entry["path"], *entry.get("new_dirs", [])):
+            if off_limits(Path(name)):
+                raise Refused(f"{name}: not a project file")
+    return store, record
 
 
 def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:

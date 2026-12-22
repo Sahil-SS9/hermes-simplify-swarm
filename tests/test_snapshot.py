@@ -405,6 +405,27 @@ class RefusalTests(SnapshotCase):
         self.assertIn("record is damaged", self.run_tool("restore", sid, "--force", ok=False))
         self.assertEqual(path.read_bytes(), b"swarm\n")
 
+    def test_planted_record_cannot_reach_outside_the_project_files(self) -> None:
+        self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        self.run_tool("seal", sid)
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        original = (store / "record.json").read_text()
+        hook = self.root / ".git" / "hooks" / "planted"
+        for name, target in (("../planted.py", self.base / "planted.py"),
+                             (str(self.base / "absolute.py"), self.base / "absolute.py"),
+                             (".git/hooks/planted", hook)):
+            with self.subTest(name=name):
+                record = json.loads(original)
+                record["files"][0].update(path=name, after=None, after_mode=None)
+                (store / "record.json").write_text(json.dumps(record))
+                self.assertIn("not a project file", self.run_tool("restore", sid, ok=False))
+                self.assertFalse(target.exists())
+        record = json.loads(original)
+        record["files"][0].update(before=None, new_dirs=["../project"])
+        (store / "record.json").write_text(json.dumps(record))
+        self.assertIn("not a project file", self.run_tool("restore", sid, "--force", ok=False))
+
     def test_id_cannot_point_at_another_folder(self) -> None:
         path = self.write("a.py", b"mine\n")
         sid = self.save("a.py")
