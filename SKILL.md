@@ -296,7 +296,7 @@ Judge the result by the command's own exit code. Do not pipe it through `tail` o
 
 If no test command exists: fall back to a syntax check + import-and-instantiate
 smoke test. If any check fails: restore the SAFE snapshot, report which change
-caused the failure, escalate.
+caused the failure, and ask the user before going on to CAREFUL.
 
 **Tier 2 — CAREFUL (apply with verification), one file at a time:**
 - Rename variables (confirm not an exported/public symbol first)
@@ -315,11 +315,11 @@ for each file with CAREFUL findings:
     5. If fail → restore the snapshot, skip, continue
 ```
 
-**Commits:** leave the edits uncommitted by default. Commit only if the user asked
-for commits AND `git status --porcelain` was empty before the first edit. If it was
-not, a commit would sweep the user's unfinished work in with yours: leave everything
-uncommitted and say so. When you do commit, stage the changed files by name and use
-"simplify(clarity): {description}".
+**Commits:** leave the edits uncommitted by default. Commit only if the user asked for
+commits AND `git status --porcelain --untracked-files=all` was empty before the first
+edit. Just before each commit, check that the changed files and the index hold only
+your edits; the user may have kept working. If either check fails, leave everything
+uncommitted and say so. Stage by file name; use "simplify(clarity): {description}".
 
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
 an export or public API. If it is, escalate to RISKY tier.
