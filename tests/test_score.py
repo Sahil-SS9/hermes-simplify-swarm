@@ -46,6 +46,15 @@ class ScoreTests(RepoCopyTestCase):
         self.assertEqual(self.score(partial).returncode, 1)
         self.assertEqual(self.score(partial, "--min-f1", "0.9").returncode, 0)
 
+    def test_finding_on_clean_code_counts_against_the_score(self) -> None:
+        # Same category as a seeded issue, so only the file gives it away.
+        sample = self.sample()
+        seeded = next(f for f in sample if f["language"] == "typescript")
+        extra = dict(seeded, file="fixtures/typescript/clean.ts")
+        result = self.score(sample + [extra])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertLess(float(self.total_row(result.stdout)[-3]), 1.0)
+
     def test_empty_report_fails(self) -> None:
         self.assertEqual(self.score([]).returncode, 1)
 

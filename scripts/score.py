@@ -90,9 +90,20 @@ def main() -> int:
         print("no findings in input")
         return 1
 
+    # A finding on a clean fixture is wrong whatever its category says.
+    clean_hits: dict[str, int] = {}
+    elsewhere = []
+    for f in items:
+        lang = next((name for name, paths in manifest.get("negative", {}).items()
+                     if any(_matches_fixture(f, p) for p in paths)), None)
+        if lang:
+            clean_hits[lang] = clean_hits.get(lang, 0) + 1
+        else:
+            elsewhere.append(f)
+
     # group found (category, subcategory) pairs by language
     found_by_lang: dict[str, set] = {}
-    for f in items:
+    for f in elsewhere:
         lang = f.get("language", "")
         found_by_lang.setdefault(lang, set()).add((f.get("category"), f.get("subcategory")))
 
@@ -109,14 +120,16 @@ def main() -> int:
         tp = seeded & found
         fp = found - seeded
         fn = seeded - found
-        p = len(tp) / len(found) if found else 0.0
+        wrong = len(fp) + clean_hits.get(lang, 0)
+        reported = len(tp) + wrong
+        p = len(tp) / reported if reported else 0.0
         r = len(tp) / len(seeded) if seeded else 0.0
-        print(f"{lang:<12} {len(seeded):>5} {len(found):>5} {len(tp):>4} {len(fp):>4} "
+        print(f"{lang:<12} {len(seeded):>5} {reported:>5} {len(tp):>4} {wrong:>4} "
               f"{len(fn):>4} {p:>6.2f} {r:>6.2f} {f1(p, r):>6.2f}")
         tot_seed += len(seeded)
-        tot_found += len(found)
+        tot_found += reported
         tot_tp += len(tp)
-        tot_fp += len(fp)
+        tot_fp += wrong
         tot_fn += len(fn)
 
     print("-" * 68)
