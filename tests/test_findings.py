@@ -67,6 +67,16 @@ class MergeTests(FindingsCase):
                             self.report("clarity", finding("c")))
         self.assertEqual(merged["findings"][0]["tier"], "RISKY")
 
+    def test_agreement_raises_priority_not_safety(self) -> None:
+        risky = dict(category="silent_failure", subcategory="empty_catch")
+        reports = [self.report(a, finding(f"{a}-shared", line=50, **risky))
+                   for a in ("hygiene", "clarity", "correctness")]
+        (self.dir / "extra.json").write_text(json.dumps(
+            {"agent": "correctness", "findings": [finding("alone", line=10, **risky)]}))
+        found = self.merge(*reports, "extra.json")["findings"]
+        self.assertEqual([(f["tier"], f["priority"]) for f in found], [("RISKY", 3), ("RISKY", 1)])
+        self.assertEqual(found[0]["line"], 50)
+
     def test_fenced_json_is_read(self) -> None:
         body = json.dumps({"agent": "hygiene", "findings": [finding("h")]})
         (self.dir / "f.json").write_text(f"Here you go:\n```json\n{body}\n```\n")

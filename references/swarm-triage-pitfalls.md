@@ -83,3 +83,9 @@ The canonical triage pass after a swarm runs:
    invalidates the data" is a legitimate deferral. Queue for after the window.
 5. **Batch fixes in priority order.** Real bugs first, then root-cause
    architectural fixes, then logging/hardening/hygiene one-liners.
+
+## Agreement between agents is not proof
+
+The agents read the same code with similar habits, so they can be wrong together. Use
+agreement to decide what to check first, then check it. Never move a finding to a safer
+tier because more than one agent raised it.

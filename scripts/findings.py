@@ -88,8 +88,10 @@ def merge(paths: list[str]) -> dict:
                 ident, n = f"{finding['id']}-{n}", n + 1
             ids.add(ident)
             kept[key] = dict(finding, id=ident, tier=tier, agents=[agent], status="open")
-    findings = sorted(kept.values(),
-                      key=lambda f: (TIERS.index(f["tier"]), str(f["file"]), str(f["line"])))
+    for entry in kept.values():
+        entry["priority"] = len(entry["agents"])  # how soon to look at it, not how safe it is
+    findings = sorted(kept.values(), key=lambda f: (
+        TIERS.index(f["tier"]), -f["priority"], str(f["file"]), str(f["line"])))
     return {"findings": findings, "rejected": rejected, "errors": errors,
             "counts": {"in": total, "kept": len(findings), "duplicates": duplicates,
                        "rejected": len(rejected)}}

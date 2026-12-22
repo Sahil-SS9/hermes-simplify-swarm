@@ -206,11 +206,9 @@ change allows. Without Python, apply the same rules by hand.
    tier, group by file to minimize edit churn.
 5. **Drop no-ops:** if a finding would require a change that doesn't improve
    anything concrete, drop it.
-6. **Elevate multi-agent consensus:** when all three agents independently flag the
-   same issue — especially a runtime crash like a deleted init still referenced at
-   call sites — promote it to the top of the SAFE tier regardless of which agent(s)
-   flagged it. Three-agent agreement is a strong signal the issue is real and
-   urgent. Apply it first and call it out prominently in the report.
+6. **Agreement raises priority, never safety.** List a finding that several agents raised
+   first within its tier. It keeps that tier and still needs evidence: agents can share
+   the same wrong reading.
 7. **Verify before accepting:** see the verification pass below.
 
 **Consolidation output** — a single structured plan:
