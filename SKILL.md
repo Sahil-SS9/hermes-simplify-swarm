@@ -15,9 +15,9 @@ the same diff, each focused on a distinct concern. A consolidator merges their
 findings, de-duplicates, and applies changes in risk-tier order: SAFE → CAREFUL
 → RISKY.
 
-**Why three agents instead of one:** no single agent reliably spots dead code,
-naming issues, AND N+1 queries in one pass. Specialization + parallelization
-catches more with less context-burn per agent.
+**Why three agents:** each has one responsibility and a fresh context, so it is not
+anchored on the code's author or on the other concerns. We have not measured that three
+find more than one strong agent would.
 
 **Core principle:** fresh eyes per concern. Analyze first (read-only), consolidate,
 then apply. Never edit during the analysis phase.

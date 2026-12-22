@@ -22,6 +22,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   already fail, and without proof applies only edits you pick by name.
 
 ### Changed
+- The documentation no longer claims three agents find more than one, or presents
+  the scorer's self-check as a swarm result.
 - The Hygiene agent has to search and record its evidence before calling code dead.
 - Agreement between agents raises a finding's priority. It no longer moves it to
   the SAFE tier.

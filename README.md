@@ -108,6 +108,18 @@ the last check of a file and its replacement is lost, with no copy kept. With th
 tool that gap is usually under a millisecond, longer on a busy machine. Without Python the
 agent undoes by hand, and the gap can be several seconds.
 
+## What the scripts do
+
+The judgement calls stay with the agents. These steps are scripts, so they are the same
+every time (Python 3.10 or newer, no packages):
+
+| Script | Job |
+|---|---|
+| `snapshot.py` | Undo only the swarm's own edits |
+| `testgate.py` | Tests passed before, and no fewer ran after |
+| `findings.py` | Merge findings, set risk floors, track each to closure, list what was not checked |
+| `measure.py` | Lines and Python complexity before and after |
+
 ## Supported languages
 
 | Language | Coverage |
@@ -177,7 +189,7 @@ The repo ships a deterministic validator and a detection benchmark:
 
 ```bash
 python3 scripts/validate.py                          # structure, links and unsafe instructions
-python3 scripts/score.py evals/findings.sample.json  # oracle sanity check (F1 = 1.0)
+python3 scripts/score.py evals/findings.sample.json  # scorer self-check, not a swarm result
 ```
 
 `evals/` contains messy-code fixtures with seeded issues across all four
@@ -193,6 +205,9 @@ limitations.
   is flagged RISKY, not auto-applied.
 - **Negative fixtures guard precision** — clean / red-herring code must produce
   zero findings.
+- **Tests must have passed before**, and at least as many must run afterwards.
+- **Fixed means proven** — the code changed and the tests passed since.
+- **Silence is not a clean result** — unchecked files are listed.
 - **Verify-before-apply** — the consolidator re-reads high-confidence / RISKY
   findings against the code and reports a correction rate.
 - **Correction feedback loop** — real-world false positives and negatives feed

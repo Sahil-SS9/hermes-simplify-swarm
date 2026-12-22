@@ -12,7 +12,9 @@ Two complementary signals:
 
 1. **Deterministic scoring** — `scripts/score.py` compares a consolidated findings
    report against a manifest of seeded issues and reports precision, recall, and
-   F1 per language and overall. This is the repeatable, CI-enforced number.
+   F1 per language and overall. CI runs it on a hand-written perfect report, so
+   the 1.00 it gets there is a self-check of the scorer, **not** a result the swarm
+   achieved. No swarm run is scored in this repository yet.
 2. **Trajectory review** — because the swarm is a multi-agent process, the *way*
    it runs matters as much as the final list: did it dispatch all three agents in
    parallel, did it consolidate rather than double-apply, did it honour the
