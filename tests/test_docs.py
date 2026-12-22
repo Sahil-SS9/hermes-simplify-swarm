@@ -9,6 +9,7 @@ from helpers import ROOT
 PROMISES = {
     "SKILL.md": [
         "**Save before you edit.**",
+        "Please don't save these files while I edit or undo: an edit saved then can be lost.",
         "Never reset files with git.",
         "leave the edits uncommitted by default",
         "Just before each commit, check",

@@ -251,14 +251,14 @@ not apply ANY change — including SAFE tier — until the user explicitly appro
 End the turn with:
 
 ```
+Please don't save these files while I edit or undo: an edit saved then can be lost.
 Apply which tiers? [SAFE / SAFE+CAREFUL / all / none / pick items]
 ```
 
-The ONLY exception is autonomous mode (project config `.simplify-swarm.yaml` with
-`auto_apply: true`) or the user having pre-authorised application in their
-invocation message (e.g. "simplify and apply everything safe"). Absent one of those,
-presenting the report and continuing to edit in the same turn is a skill violation —
-the report exists so the user can veto before files change.
+The ONLY exception is autonomous mode (`auto_apply: true` in `.simplify-swarm.yaml`) or
+pre-authorisation in the request (e.g. "simplify and apply everything safe"); then still
+print the "don't save" line first. Otherwise, editing in the same turn as the report is a
+skill violation: the report exists so the user can veto before files change.
 
 ### Step 4 — Tiered Application
 
