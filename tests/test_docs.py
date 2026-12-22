@@ -6,11 +6,17 @@ import unittest
 
 from helpers import ROOT
 
+AGENT_RULE = "Do not create, edit or delete any file, including build output."
+
 PROMISES = {
+    "references/hygiene-agent.md": [AGENT_RULE],
+    "references/clarity-agent.md": [AGENT_RULE],
+    "references/correctness-agent.md": [AGENT_RULE],
     "SKILL.md": [
         "**Save before you edit.**",
         "Please don't save these files while I edit or undo: an edit saved then can be lost.",
         "Never reset files with git.",
+        "Check that the workers wrote nothing",
         "Make the smallest change that fixes each finding",
         "give the reason or undo",
         "leave the edits uncommitted by default",
