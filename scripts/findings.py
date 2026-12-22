@@ -2,11 +2,18 @@
 """Merge the agents' findings.
 
     python3 scripts/findings.py merge REPORT [REPORT ...] --out merged.json
+    python3 scripts/findings.py set merged.json ID STATUS [--reason TEXT]
+                                    [--snapshot ID --tests FILE]
 
 Each REPORT is one agent's JSON, with or without a code fence around it. Every
 finding ends up kept, counted as a duplicate (same file, line and subcategory) or
 listed as rejected with the reason. The tier is the higher of what the agent said
 and the lowest tier the type of change allows.
+
+A finding is open, fixed, rejected, deferred or not_checked. "fixed" needs the
+snapshot taken before the edit and the testgate.py state file: the code must have
+changed and the last `after` check must have passed since. The others that close
+a finding need a reason.
 
 Stdlib-only. Exit 0 on success, 1 on refusal, 2 if a report could not be read.
 """
@@ -97,6 +104,57 @@ def merge(paths: list[str]) -> dict:
                        "rejected": len(rejected)}}
 
 
+STATUSES = ("open", "fixed", "rejected", "deferred", "not_checked")
+
+
+class Refused(Exception):
+    pass
+
+
+def proven(finding: dict, sid: str, tests: Path) -> None:
+    """Refuse unless the code changed and the tests passed after the change."""
+    import snapshot
+
+    root, base = snapshot.locate()
+    store, record = snapshot.load(base, sid)
+    index = next((i for i, e in enumerate(record["files"]) if e["path"] == finding["file"]), None)
+    if index is None:
+        raise Refused(f"snapshot {sid} does not hold {finding['file']}")
+    path = snapshot.check_path(root, finding["file"])
+    old = (store / "saved" / str(index)).read_bytes() if record["files"][index]["before"] else b""
+    new = path.read_bytes() if snapshot.exists(path) else b""
+    code = str(finding.get("current_code") or "").strip().encode()
+    if old == new or (code and code in old and new.count(code) >= old.count(code)):
+        raise Refused(f"the code is still there in {finding['file']}")
+    try:
+        passed = json.loads(tests.read_text(encoding="utf-8")).get("after") == "pass"
+    except (OSError, ValueError, AttributeError):
+        passed = False
+    if not passed:
+        raise Refused(f"the last test check in {tests} did not pass")
+    if snapshot.exists(path) and path.stat().st_mtime > tests.stat().st_mtime:
+        raise Refused(f"{finding['file']} changed after the test check; run it again")
+
+
+def set_status(args: argparse.Namespace) -> None:
+    result = json.loads(args.merged.read_text(encoding="utf-8"))
+    finding = next((f for f in result["findings"] if f["id"] == args.id), None)
+    if finding is None:
+        raise Refused(f"no finding called {args.id}")
+    if args.status == "fixed":
+        if not args.snapshot or not args.tests:
+            raise Refused("fixed needs --snapshot ID and --tests FILE")
+        proven(finding, args.snapshot, args.tests)
+    elif args.status != "open" and not args.reason:
+        raise Refused(f"{args.status} needs a --reason")
+    finding["status"] = args.status
+    finding.pop("reason", None)
+    if args.reason:
+        finding["reason"] = args.reason
+    args.merged.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    print(f"{args.id}: {args.status}")
+
+
 def show(result: dict) -> None:
     c = result["counts"]
     print(f"{c['in']} findings in: {c['kept']} kept, {c['duplicates']} duplicates, "
@@ -115,8 +173,22 @@ def main() -> int:
     merging = sub.add_parser("merge")
     merging.add_argument("reports", nargs="+")
     merging.add_argument("--out", required=True, type=Path)
+    setting = sub.add_parser("set")
+    setting.add_argument("merged", type=Path)
+    setting.add_argument("id")
+    setting.add_argument("status", choices=STATUSES)
+    setting.add_argument("--reason")
+    setting.add_argument("--snapshot")
+    setting.add_argument("--tests", type=Path)
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")
+    if args.command == "set":
+        try:
+            set_status(args)
+        except Exception as exc:  # any failure means the status is not changed
+            print(f"refused: {exc}", file=sys.stderr)
+            return 1
+        return 0
     result = merge(args.reports)
     args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     show(result)

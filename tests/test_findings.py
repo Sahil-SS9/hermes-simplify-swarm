@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -91,6 +92,85 @@ class MergeTests(FindingsCase):
     def test_repeated_ids_are_made_unique(self) -> None:
         merged = self.merge(self.report("hygiene", finding("h"), finding("h", line=8)))
         self.assertEqual(len({f["id"] for f in merged["findings"]}), 2)
+
+
+class StatusTests(FindingsCase):
+    """A finding can only be called fixed when the code changed and the tests passed after."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.code = self.dir / "a.py"
+        self.code.write_text("import os\nx = 1\n")
+        self.merge(self.report("hygiene", finding("h", line=1)))
+        self.sid = self.script("snapshot.py", "save", "a.py").stdout.strip()
+
+    def script(self, name: str, *args: str):
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.dir.parent))
+        return subprocess.run([sys.executable, str(SCRIPTS / name), *args], cwd=self.dir,
+                              env=env, capture_output=True, text=True)
+
+    def gate(self, step: str, exit_code: int = 0) -> None:
+        self.script("testgate.py", step, "--state", "tests.json", "--", sys.executable, "-c",
+                    f"print('Ran 1 test'); raise SystemExit({exit_code})")
+
+    def set(self, status: str, *args: str, ident: str = "h"):
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.dir.parent))
+        return subprocess.run([sys.executable, str(SCRIPTS / "findings.py"), "set", "merged.json",
+                               ident, status, *args], cwd=self.dir, env=env,
+                              capture_output=True, text=True)
+
+    def fixed(self):
+        return self.set("fixed", "--snapshot", self.sid, "--tests", "tests.json")
+
+    def status(self) -> str:
+        return json.loads((self.dir / "merged.json").read_text())["findings"][0]["status"]
+
+    def assert_refused(self, result, why: str) -> None:
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(why, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(self.status(), "open")
+
+    def test_fixed_after_a_real_change_and_passing_tests(self) -> None:
+        self.gate("before")
+        self.code.write_text("x = 1\n")
+        self.gate("after")
+        self.assertEqual(self.fixed().returncode, 0)
+        self.assertEqual(self.status(), "fixed")
+
+    def test_fixed_is_refused_when_the_code_is_still_there(self) -> None:
+        self.gate("before")
+        self.code.write_text("import os\nx = 2\n")
+        self.gate("after")
+        self.assert_refused(self.fixed(), "still there")
+
+    def test_fixed_is_refused_without_a_passing_check(self) -> None:
+        self.gate("before")
+        self.code.write_text("x = 1\n")
+        self.assert_refused(self.fixed(), "test check")
+        self.gate("after", 1)
+        self.assert_refused(self.fixed(), "test check")
+
+    def test_fixed_is_refused_if_the_file_changed_after_the_check(self) -> None:
+        self.gate("before")
+        self.code.write_text("x = 1\n")
+        self.gate("after")
+        later = (self.dir / "tests.json").stat().st_mtime + 5
+        os.utime(self.code, (later, later))
+        self.assert_refused(self.fixed(), "after the test check")
+
+    def test_fixed_needs_both_proofs(self) -> None:
+        self.assert_refused(self.set("fixed"), "--snapshot")
+
+    def test_rejected_and_deferred_need_a_reason(self) -> None:
+        for status in ("rejected", "deferred", "not_checked"):
+            with self.subTest(status=status):
+                self.assert_refused(self.set(status), "reason")
+        self.assertEqual(self.set("deferred", "--reason", "next sprint").returncode, 0)
+        self.assertEqual(self.status(), "deferred")
+
+    def test_unknown_finding(self) -> None:
+        self.assert_refused(self.set("open", ident="nope"), "no finding")
 
 
 if __name__ == "__main__":

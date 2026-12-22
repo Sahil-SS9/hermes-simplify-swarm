@@ -241,10 +241,8 @@ the throw site and the catch site). Record the outcome:
 - {corrected} findings corrected (confidence or risk downgraded)
 - {dropped} findings dropped (did not survive re-reading)
 
-Correction rate = (corrected + dropped) / total. A high rate means the agents
-over-flagged; a low rate with a silent diff means they under-verified. This is
-the swarm's own intervention metric — the consolidator is the "user" steering
-the review ([SWE-Together](https://arxiv.org/abs/2606.29957)).
+Correction rate = (corrected + dropped) / total: the swarm's own intervention metric
+([SWE-Together](https://arxiv.org/abs/2606.29957)). High means the agents over-flagged.
 
 ### Approval Gate — HARD STOP
 
@@ -355,6 +353,10 @@ restore the last tier's snapshots, newest first, and report.
 
 Then measure: `python3 <skill-dir>/scripts/measure.py ID...` (every snapshot ID, oldest
 first) and put its lines in the final report. If it says GREW, give the reason or undo.
+
+Close each finding: `python3 <skill-dir>/scripts/findings.py set merged.json ID STATUS`.
+`fixed` needs `--snapshot ID --tests <outside>/tests.json`; `rejected` and `deferred` need
+`--reason`. Report what is still open.
 
 ### Terminal states
 

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Findings are tracked until closed. One can only be marked fixed when the code
+  changed and the tests passed afterwards.
 - `scripts/findings.py` merges the agents' reports, accounts for every finding and
   sets the lowest risk tier each type of change allows.
 - `scripts/measure.py` reports lines added and removed, and Python complexity
