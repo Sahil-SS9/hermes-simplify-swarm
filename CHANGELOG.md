@@ -16,6 +16,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The validator now rejects instructions that would do so.
 - A failing test run can no longer look like a pass because its output was piped
   through `tail`.
+- Cleanups are left uncommitted unless the user asks for commits and started with a
+  clean tree, so unfinished work is never swept into a commit.
 
 ## [2.0.0] - 2026-08-16
 

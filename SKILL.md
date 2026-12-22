@@ -308,9 +308,15 @@ for each file with CAREFUL findings:
     1. Snapshot the file, plus every other file the changes touch (e.g. call sites)
     2. Apply all CAREFUL changes for that file, then seal the snapshot
     3. Run tests
-    4. If pass → commit "simplify(clarity): {description}"
+    4. If pass → keep the change (commit it only under the rule below)
     5. If fail → restore the snapshot, skip, continue
 ```
+
+**Commits:** leave the edits uncommitted by default. Commit only if the user asked
+for commits AND `git status --porcelain` was empty before the first edit. If it was
+not, a commit would sweep the user's unfinished work in with yours: leave everything
+uncommitted and say so. When you do commit, stage the changed files by name and use
+"simplify(clarity): {description}".
 
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
 an export or public API. If it is, escalate to RISKY tier.
