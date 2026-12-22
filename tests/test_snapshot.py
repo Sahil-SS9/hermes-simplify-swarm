@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "snapshot.py"
@@ -191,7 +192,11 @@ class RefusalTests(SnapshotCase):
 
     def test_git_internals_and_folders(self) -> None:
         (self.root / "pkg").mkdir()
-        self.run_tool("save", ".git/config", ok=False)
+        self.write("vendor/lib/.git/index", b"x")
+        self.write("a.py", b"x")
+        for name in (".git/config", ".GIT/config", "vendor/lib/.git/index"):
+            self.assertIn("not a project file", self.run_tool("save", name, ok=False))
+        self.run_tool("save", "config", cwd=self.root / ".git", ok=False)
         self.assertIn("not a regular file", self.run_tool("save", "pkg", ok=False))
 
     @unittest.skipIf(os.name == "nt", "symlinks need privileges")
@@ -247,6 +252,21 @@ class RefusalTests(SnapshotCase):
 
 class NoGitTests(SnapshotCase):
     use_git = False
+
+    def setUp(self) -> None:
+        super().setUp()
+        # The temp folder may itself sit inside someone's repository.
+        ceiling = mock.patch.dict(GIT_ENV, GIT_CEILING_DIRECTORIES=str(self.base))
+        ceiling.start()
+        self.addCleanup(ceiling.stop)
+
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_snapshot_folder_must_not_be_a_symlink(self) -> None:
+        self.write("a.py", b"mine\n")
+        (self.base / "other").mkdir()
+        (self.root / ".simplify-swarm").symlink_to(self.base / "other")
+        self.assertIn("symlink", self.run_tool("save", "a.py", ok=False))
+        self.assertEqual(list((self.base / "other").iterdir()), [])
 
     def test_works_without_git(self) -> None:
         path = self.write("a.py", b"mine\n")

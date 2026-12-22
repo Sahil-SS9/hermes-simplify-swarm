@@ -25,11 +25,15 @@ import json
 import os
 import re
 import secrets
+import stat
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+
+JUNCTION = 0xA0000003  # IO_REPARSE_TAG_MOUNT_POINT
 
 
 class Refused(Exception):
@@ -49,8 +53,21 @@ def locate() -> tuple[Path, Path]:
     root = git_path("--show-toplevel")
     if root:
         return root, git_path("--git-path", "simplify-swarm")
+    if git_path("--git-dir"):
+        raise Refused("run this from the project's files, not from inside .git")
     root = Path.cwd().resolve()
+    if is_link(root / ".simplify-swarm"):
+        raise Refused(".simplify-swarm: symlink, not supported")
     return root, root / ".simplify-swarm"
+
+
+def is_link(path: Path) -> bool:
+    """True for symlinks, and for Windows junctions, which is_symlink misses."""
+    try:
+        info = path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) == JUNCTION
 
 
 def exists(path: Path) -> bool:
@@ -67,7 +84,7 @@ def check_path(root: Path, rel: str) -> Path:
     current = root
     for part in Path(rel).parts:
         current = current / part
-        if current.is_symlink():
+        if is_link(current):
             raise Refused(f"{rel}: symlink, not supported")
     if exists(current) and not current.is_file():
         raise Refused(f"{rel}: not a regular file")
@@ -82,7 +99,8 @@ def relative(root: Path, name: str) -> str:
     if not full.is_relative_to(root):
         raise Refused(f"{name}: outside the project")
     rel = full.relative_to(root)
-    if not rel.parts or rel.parts[0] in (".git", ".simplify-swarm"):
+    parts = [part.lower() for part in rel.parts]  # disks may ignore case
+    if not parts or ".git" in parts or parts[0] == ".simplify-swarm":
         raise Refused(f"{name}: not a project file")
     return rel.as_posix()
 
