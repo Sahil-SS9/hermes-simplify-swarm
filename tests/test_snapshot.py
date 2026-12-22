@@ -186,6 +186,19 @@ class RefusalTests(SnapshotCase):
         self.run_tool("restore", sid)
         self.assertEqual((first.read_bytes(), second.read_bytes()), (b"a\n", b"b\n"))
 
+    @unittest.skipIf(os.name == "nt", "POSIX file modes")
+    def test_permission_change_after_the_seal(self) -> None:
+        path = self.write("run.sh", b"mine\n")
+        path.chmod(0o644)
+        sid = self.save("run.sh")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        path.chmod(0o755)
+        self.assertIn("run.sh", self.run_tool("restore", sid, ok=False))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+        kept = Path(self.run_tool("restore", sid, "--force").split(": ", 1)[1])
+        self.assertEqual((kept / "0").stat().st_mode & 0o777, 0o755)
+
     def test_paths_outside_the_project(self) -> None:
         (self.base / "secret.txt").write_text("x")
         self.assertIn("outside", self.run_tool("save", "../secret.txt", ok=False))

@@ -109,6 +109,10 @@ def digest(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if exists(path) else None
 
 
+def mode_of(path: Path) -> int | None:
+    return stat.S_IMODE(path.stat().st_mode) if exists(path) else None
+
+
 def write_atomic(path: Path, data: bytes, mode: int) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".simplify-swarm-")
     try:
@@ -156,7 +160,7 @@ def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:
             data = path.read_bytes()
             write_atomic(store / "saved" / str(i), data, 0o600)
             entry["before"] = hashlib.sha256(data).hexdigest()
-            entry["mode"] = path.stat().st_mode & 0o7777
+            entry["mode"] = mode_of(path)
         else:
             entry["new_dirs"] = [p.relative_to(root).as_posix() for p in path.parents
                                  if p.is_relative_to(root) and not exists(p)]
@@ -168,7 +172,8 @@ def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:
 def seal(root: Path, base: Path, sid: str) -> None:
     store, record = load(base, sid)
     for entry in record["files"]:
-        entry["after"] = digest(check_path(root, entry["path"]))
+        path = check_path(root, entry["path"])
+        entry["after"], entry["after_mode"] = digest(path), mode_of(path)
     record["sealed"] = True
     write_record(store, record)
 
@@ -180,10 +185,12 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
                       "apart. Check the files, then use --force")
     # Check everything first, so a refusal changes nothing.
     for i, entry in enumerate(record["files"]):
-        now = digest(check_path(root, entry["path"]))
+        path = check_path(root, entry["path"])
+        now = (digest(path), mode_of(path))
+        ours = [(entry["before"], entry.get("mode")), (entry.get("after"), entry.get("after_mode"))]
         if entry["before"] and digest(store / "saved" / str(i)) != entry["before"]:
             raise Refused(f"{entry['path']}: saved copy is damaged")
-        if record["sealed"] and not force and now not in (entry["after"], entry["before"]):
+        if record["sealed"] and not force and now not in ours:
             raise Refused(f"{entry['path']}: changed after the swarm's edit")
     replaced = store / f"replaced-{time.time_ns()}"
     replaced.mkdir(mode=0o700)
@@ -191,7 +198,7 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
         try:
             path = check_path(root, entry["path"])
             if exists(path):
-                write_atomic(replaced / str(i), path.read_bytes(), 0o600)
+                write_atomic(replaced / str(i), path.read_bytes(), mode_of(path))
             if entry["before"]:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])
