@@ -195,8 +195,8 @@ def check_no_directive_injection() -> None:
 # The swarm runs on uncommitted changes, so these would delete the user's work.
 DISCARD_RE = re.compile(
     r"\bgit\b[^`\n]*? (?:"
-    r"checkout\b[^`\n]*? (?:--(?!\S)|--force\b|-f\b|\.)"
-    r"|switch\b[^`\n]*? (?:--force\b|-f\b|--discard-changes\b)"
+    r"checkout --|checkout\b[^`\n]*? (?:--(?!\S)|--force\b|-[a-z]*f[a-z]*\b|\.)"
+    r"|switch\b[^`\n]*? (?:--force\b|-[a-z]*f[a-z]*\b|--discard-changes\b)"
     r"|reset\b[^`\n]*--hard"
     r"|(?:restore|clean|stash|checkout-index|read-tree|rm)\b"
     r")[^`\n]*"
@@ -221,8 +221,11 @@ def check_no_discard_commands() -> None:
 # `tests | tail` and `tests || true` report the second command, so a failing
 # suite looks green.
 HIDDEN_EXIT_RE = re.compile(
-    r"(\{project_\w+_command\}|\b(?:pytest|(?:npm|pnpm|yarn)(?: run)? test|(?:go|cargo) test)\b)"
-    r"[^\n`]*[|;]"
+    r"^(?!\s*\|)[^\n]*?"  # a line starting with a pipe is a Markdown table row
+    r"(\{project_\w+_command\}|\b(?:pytest|unittest|jest|vitest|tox|tsc|make (?:test|check|build)"
+    r"|(?:npm|pnpm|yarn|bun)(?: run)? (?:test|build)|(?:go|cargo) (?:test|build|check))\b)"
+    r"[^\n`]*[|;]",
+    re.M,
 )
 
 

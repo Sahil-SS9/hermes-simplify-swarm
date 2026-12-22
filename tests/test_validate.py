@@ -47,7 +47,9 @@ class ValidateTests(RepoCopyTestCase):
                         "git -C . reset --hard", "git --no-pager checkout -- .",
                         "git switch --discard-changes other", "git switch -f other",
                         "git checkout-index -f -a", "git read-tree -u --reset HEAD",
-                        "git rm -qf a.py", "git checkout \\\n  -- ."):
+                        "git rm -qf a.py", "git checkout --quiet a.py",
+                        "git checkout --theirs a.py", "git checkout -qf",
+                        "git switch -qf other", "git checkout \\\n  -- ."):
             for rel in ("SKILL.md", "references/corrections.md"):
                 with self.subTest(command=command, file=rel):
                     path = self.repo / rel
@@ -64,7 +66,9 @@ class ValidateTests(RepoCopyTestCase):
         for command in ("{project_test_command} 2>&1 | tail -5", "{project_build_command} | tail",
                         "{project_test_command} || true", "{project_test_command}; echo done",
                         "{project_test_command} 2>&1 \\\n  | tail -5", "pytest 2>&1 | tail -5",
-                        "npm test | tail -20", "cargo test | grep FAILED"):
+                        "npm test | tail -20", "cargo test | grep FAILED",
+                        "npx jest | tail", "python -m unittest | tail", "make test | tail",
+                        "npm run build | tail", "tsc --noEmit | head"):
             with self.subTest(command=command):
                 path = self.repo / "SKILL.md"
                 original = path.read_text(encoding="utf-8")
@@ -73,7 +77,8 @@ class ValidateTests(RepoCopyTestCase):
                 path.write_text(original, encoding="utf-8")
 
     def test_checks_that_keep_their_exit_code_are_allowed(self) -> None:
-        self.append("SKILL.md", "\n{project_test_command} && {project_build_command}\n`pytest` | `npm test`\n")
+        self.append("SKILL.md", "\n{project_test_command} && {project_build_command}\n"
+                    "`pytest` | `npm test`\n| Python | pytest | covered |\n")
         self.assertEqual(run_script(self.repo, "validate.py").returncode, 0)
 
 
