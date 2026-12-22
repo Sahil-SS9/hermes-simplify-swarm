@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Check the tests before and after a cleanup.
+
+    python3 scripts/testgate.py before --state FILE -- COMMAND ...
+    python3 scripts/testgate.py after  --state FILE -- COMMAND ...
+
+`before` refuses to continue if the tests already fail, and records how many ran.
+`after` needs a pass with at least as many tests run, so a cleanup cannot go
+green by deleting or skipping one. Put FILE outside the project.
+
+A single quoted COMMAND is run by the shell. Counts are read from unittest,
+pytest, Jest, Vitest, node:test, `go test -v` and Cargo output.
+
+Stdlib-only. Exit 0 passed, 1 failed or refused, 3 passed but unproven because
+the number of tests could not be read or was zero.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def count_tests(output: str) -> int | None:
+    """How many tests actually ran, or None if the output does not say."""
+    output = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    ran = re.findall(r"^Ran (\d+) tests?\b", output, re.M)
+    if ran:  # unittest
+        skipped = sum(map(int, re.findall(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", output, re.M)))
+        return sum(map(int, ran)) - skipped
+    cargo = re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", output, re.M)
+    if cargo:
+        return sum(int(p) + int(f) for p, f in cargo)
+    node = re.findall(r"^(?:\u2139|#) (?:pass|fail) (\d+)$", output, re.M)
+    if node:
+        return sum(map(int, node))
+    go = re.findall(r"^\s*--- (?:PASS|FAIL):", output, re.M)
+    if go:
+        return len(go)
+    # Jest ("Tests: 3 passed"), Vitest ("Tests  3 passed (3)"), then pytest's summary.
+    lines = re.findall(r"^\s*Tests:?\s+(.*(?:passed|failed).*)$", output, re.M) or re.findall(
+        r"^(?:=+ )?(\d+ (?:passed|failed)\b.*\bin [\d.]+s.*)$", output, re.M)
+    if lines:
+        return sum(int(n) for line in lines for n in re.findall(r"(\d+) (?:passed|failed)\b", line))
+    return None
+
+
+def run(command: list[str]) -> tuple[int, int | None]:
+    shell = len(command) == 1
+    done = subprocess.run(command[0] if shell else command, shell=shell,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    output = done.stdout.decode("utf-8", errors="replace")
+    sys.stdout.write(output if output.endswith("\n") else output + "\n")
+    return done.returncode, count_tests(output)
+
+
+def before(state: Path, command: list[str]) -> int:
+    state.unlink(missing_ok=True)
+    code, count = run(command)
+    if code != 0:
+        print(f"STOP: the tests already fail (exit {code}). Apply nothing.")
+        return 1
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"count": count}), encoding="utf-8")
+    print(f"recorded: {count} tests ran" if count is not None else "recorded: test count unknown")
+    return 0
+
+
+def after(state: Path, command: list[str]) -> int:
+    try:
+        expected = json.loads(state.read_text(encoding="utf-8"))["count"]
+    except (OSError, ValueError, KeyError):
+        print(f"FAIL: no record from `before` in {state}")
+        return 1
+    code, count = run(command)
+    if code != 0:
+        print(f"FAIL: the tests fail (exit {code})")
+        return 1
+    if expected is None or count is None or count == 0:
+        print("UNPROVEN: the tests pass, but the number that ran is unknown or zero")
+        return 3
+    if count < expected:
+        print(f"FAIL: fewer tests ran: {expected} before, {count} after")
+        return 1
+    print(f"PASS: {count} tests ran ({expected} before)")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Check the tests before and after a cleanup.")
+    parser.add_argument("step", choices=("before", "after"))
+    parser.add_argument("--state", required=True, type=Path)
+    parser.add_argument("command", nargs="+")
+    args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")
+    return (before if args.step == "before" else after)(args.state, args.command)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

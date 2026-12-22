@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `scripts/testgate.py` refuses to start on failing tests, and afterwards needs a
+  pass with at least as many tests run.
+
 ### Changed
 - `scripts/score.py` now fails when the score is below `--min-f1` (default 1.0).
 
