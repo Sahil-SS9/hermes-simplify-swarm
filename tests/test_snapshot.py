@@ -334,6 +334,16 @@ class NoGitTests(SnapshotCase):
         self.assertIn("symlink", self.run_tool("save", "a.py", ok=False))
         self.assertEqual(list((self.base / "other").iterdir()), [])
 
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_planted_gitignore_link_is_replaced_not_followed(self) -> None:
+        self.write("a.py", b"mine\n")
+        notes = self.base / "notes.txt"
+        notes.write_bytes(b"outside the project\n")
+        (self.root / ".simplify-swarm").mkdir()
+        (self.root / ".simplify-swarm/.gitignore").symlink_to(notes)
+        self.save("a.py")
+        self.assertEqual(notes.read_bytes(), b"outside the project\n")
+
     def test_works_without_git(self) -> None:
         path = self.write("a.py", b"mine\n")
         sid = self.save("a.py")

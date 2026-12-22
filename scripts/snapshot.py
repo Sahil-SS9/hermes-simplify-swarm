@@ -159,7 +159,7 @@ def save(root: Path, base: Path, names: list[str], new: list[str]) -> str:
     store = base / sid
     (store / "saved").mkdir(parents=True, mode=0o700)
     if base.parent == root:
-        (base / ".gitignore").write_text("*\n", encoding="utf-8")
+        write_atomic(base / ".gitignore", b"*\n", 0o644)  # replaces a planted link
     files = []
     for i, (rel, path) in enumerate(zip(rels, paths)):
         entry = {"path": rel, "before": None}
