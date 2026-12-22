@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Save files before the swarm edits them, and undo only those edits.
+
+    python3 scripts/snapshot.py save FILE [FILE ...]   # before editing; prints an ID
+    python3 scripts/snapshot.py seal ID                # straight after editing
+    python3 scripts/snapshot.py restore ID [--force]   # undo
+    python3 scripts/snapshot.py status ID
+
+List files you are about to create as well: restore removes them. Uncommitted
+work is part of what gets saved, and the git index is never touched.
+
+Restore checks every file before changing any. It refuses if a file changed
+after the seal, or if the snapshot was never sealed (an interrupted run); look
+at the files, then use --force. Whatever restore replaces is kept as well.
+
+Stdlib-only. Exit 0 on success, 1 on refusal.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+
+class Refused(Exception):
+    pass
+
+
+def git_path(*args: str) -> Path | None:
+    try:
+        out = subprocess.run(["git", "rev-parse", *args], capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+    return Path(out.stdout.rstrip("\n")).resolve() if out.returncode == 0 else None
+
+
+def locate() -> tuple[Path, Path]:
+    """Return (project root, folder that holds snapshots)."""
+    root = git_path("--show-toplevel")
+    if root:
+        return root, git_path("--git-path", "simplify-swarm")
+    root = Path.cwd().resolve()
+    return root, root / ".simplify-swarm"
+
+
+def check_path(root: Path, rel: str) -> Path:
+    """Refuse anything that is not a plain file location inside the project."""
+    current = root
+    for part in Path(rel).parts:
+        current = current / part
+        if current.is_symlink():
+            raise Refused(f"{rel}: symlink, not supported")
+    if current.exists() and not current.is_file():
+        raise Refused(f"{rel}: not a regular file")
+    return current
+
+
+def relative(root: Path, name: str) -> str:
+    # normpath, not resolve: resolving would hide a symlink from check_path
+    full = Path(os.path.normpath(Path.cwd().resolve() / name))
+    if not full.is_relative_to(root):
+        raise Refused(f"{name}: outside the project")
+    rel = full.relative_to(root)
+    if not rel.parts or rel.parts[0] in (".git", ".simplify-swarm"):
+        raise Refused(f"{name}: not a project file")
+    return rel.as_posix()
+
+
+def digest(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def write_atomic(path: Path, data: bytes, mode: int) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".simplify-swarm-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def write_record(store: Path, record: dict) -> None:
+    write_atomic(store / "record.json", json.dumps(record, indent=2).encode(), 0o600)
+
+
+def load(base: Path, sid: str) -> tuple[Path, dict]:
+    store = base / sid
+    if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{6}", sid) or not (store / "record.json").is_file():
+        raise Refused(f"no snapshot called {sid}")
+    return store, json.loads((store / "record.json").read_text(encoding="utf-8"))
+
+
+def save(root: Path, base: Path, names: list[str]) -> str:
+    rels = list(dict.fromkeys(relative(root, n) for n in names))
+    paths = [check_path(root, rel) for rel in rels]
+    sid = f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+    store = base / sid
+    (store / "saved").mkdir(parents=True, mode=0o700)
+    if base.parent == root:
+        (base / ".gitignore").write_text("*\n", encoding="utf-8")
+    files = []
+    for i, (rel, path) in enumerate(zip(rels, paths)):
+        entry = {"path": rel, "before": None}
+        if path.exists():
+            data = path.read_bytes()
+            write_atomic(store / "saved" / str(i), data, 0o600)
+            entry["before"] = hashlib.sha256(data).hexdigest()
+            entry["mode"] = path.stat().st_mode & 0o7777
+        else:
+            entry["new_dirs"] = [p.relative_to(root).as_posix() for p in path.parents
+                                 if p.is_relative_to(root) and not p.exists()]
+        files.append(entry)
+    write_record(store, {"sealed": False, "files": files})
+    return sid
+
+
+def seal(root: Path, base: Path, sid: str) -> None:
+    store, record = load(base, sid)
+    for entry in record["files"]:
+        entry["after"] = digest(check_path(root, entry["path"]))
+    record["sealed"] = True
+    write_record(store, record)
+
+
+def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
+    store, record = load(base, sid)
+    if not record["sealed"] and not force:
+        raise Refused("not sealed: the run was interrupted, so later edits cannot be told "
+                      "apart. Check the files, then use --force")
+    # Check everything first, so a refusal changes nothing.
+    for i, entry in enumerate(record["files"]):
+        now = digest(check_path(root, entry["path"]))
+        if entry["before"] and digest(store / "saved" / str(i)) != entry["before"]:
+            raise Refused(f"{entry['path']}: saved copy is damaged")
+        if record["sealed"] and not force and now not in (entry["after"], entry["before"]):
+            raise Refused(f"{entry['path']}: changed after the swarm's edit")
+    replaced = store / f"replaced-{time.time_ns()}"
+    replaced.mkdir(mode=0o700)
+    for i, entry in enumerate(record["files"]):
+        path = check_path(root, entry["path"])
+        if path.exists():
+            write_atomic(replaced / str(i), path.read_bytes(), 0o600)
+        if entry["before"]:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])
+        else:
+            path.unlink(missing_ok=True)
+            for folder in entry["new_dirs"]:
+                try:
+                    (root / folder).rmdir()
+                except OSError:  # missing, or holds files that are not ours
+                    pass
+    return replaced
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Save files before edits; undo only those edits.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("save").add_argument("files", nargs="+")
+    for name in ("seal", "restore", "status"):
+        sub.add_parser(name).add_argument("id")
+    sub.choices["restore"].add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    try:
+        root, base = locate()
+        if args.command == "save":
+            print(save(root, base, args.files))
+        elif args.command == "seal":
+            seal(root, base, args.id)
+        elif args.command == "restore":
+            print(f"restored; replaced versions kept in: {restore(root, base, args.id, args.force)}")
+        else:
+            store, record = load(base, args.id)
+            print(json.dumps({"store": str(store), **record}, indent=2))
+    except (Refused, OSError) as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

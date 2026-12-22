@@ -1,0 +1,217 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "snapshot.py"
+GIT_ENV = {
+    **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+}
+
+
+class SnapshotCase(unittest.TestCase):
+    use_git = True
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.root = self.base / "project"
+        self.root.mkdir()
+        if self.use_git:
+            self.git("init", "-q")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.root, env=GIT_ENV, check=True,
+                              capture_output=True, text=True).stdout
+
+    def commit(self, name: str, data: bytes) -> Path:
+        path = self.write(name, data)
+        self.git("add", "--", name)
+        self.git("commit", "-qm", "base")
+        return path
+
+    def write(self, name: str, data: bytes) -> Path:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return path
+
+    def run_tool(self, *args: str, cwd: Path | None = None, ok: bool = True) -> str:
+        result = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd or self.root,
+                                env=GIT_ENV, capture_output=True, text=True)
+        self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        return result.stdout.strip() if ok else result.stderr
+
+    def save(self, *names: str) -> str:
+        return self.run_tool("save", *names).splitlines()[-1]
+
+
+class RestoreTests(SnapshotCase):
+    def test_keeps_unstaged_user_edits(self) -> None:
+        path = self.commit("a.py", b"base\n")
+        path.write_bytes(b"base\nuser edit\r\n\xff")
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        self.run_tool("restore", sid)
+        self.assertEqual(path.read_bytes(), b"base\nuser edit\r\n\xff")
+
+    def test_leaves_staged_changes_alone(self) -> None:
+        path = self.commit("a.py", b"base\n")
+        path.write_bytes(b"staged\n")
+        self.git("add", "a.py")
+        path.write_bytes(b"staged\nunstaged\n")
+        before = self.git("ls-files", "-s")
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        self.run_tool("restore", sid)
+        self.assertEqual(path.read_bytes(), b"staged\nunstaged\n")
+        self.assertEqual(self.git("ls-files", "-s"), before)
+
+    def test_untracked_deleted_and_created_files(self) -> None:
+        untracked = self.write("dir with space/new file.py", b"mine\n")
+        created = self.root / "fresh/deep/helper.py"
+        sid = self.save("dir with space/new file.py", "fresh/deep/helper.py")
+        untracked.unlink()
+        self.write("fresh/deep/helper.py", b"swarm\n")
+        self.run_tool("seal", sid)
+        self.run_tool("restore", sid)
+        self.assertEqual(untracked.read_bytes(), b"mine\n")
+        self.assertFalse(created.exists())
+        self.assertFalse((self.root / "fresh").exists())
+
+    def test_created_folder_with_user_file_is_kept(self) -> None:
+        sid = self.save("fresh/helper.py")
+        self.write("fresh/helper.py", b"swarm\n")
+        self.run_tool("seal", sid)
+        mine = self.write("fresh/mine.py", b"mine\n")
+        self.run_tool("restore", sid)
+        self.assertEqual(mine.read_bytes(), b"mine\n")
+
+    @unittest.skipIf(os.name == "nt", "POSIX file modes")
+    def test_executable_bit(self) -> None:
+        path = self.write("run.sh", b"#!/bin/sh\n")
+        path.chmod(0o755)
+        sid = self.save("run.sh")
+        path.write_bytes(b"swarm\n")
+        path.chmod(0o644)
+        self.run_tool("seal", sid)
+        self.run_tool("restore", sid)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+
+    def test_paths_are_relative_to_the_current_folder(self) -> None:
+        path = self.write("pkg/a.py", b"mine\n")
+        sid = self.run_tool("save", "a.py", cwd=self.root / "pkg").splitlines()[-1]
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid, cwd=self.root / "pkg")
+        self.run_tool("restore", sid, cwd=self.root / "pkg")
+        self.assertEqual(path.read_bytes(), b"mine\n")
+
+    def test_snapshots_do_not_show_in_git_status(self) -> None:
+        self.commit("a.py", b"base\n")
+        self.save("a.py")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+
+class RefusalTests(SnapshotCase):
+    def test_later_user_edit_blocks_the_whole_restore(self) -> None:
+        a, b = self.write("a.py", b"a\n"), self.write("b.py", b"b\n")
+        sid = self.save("a.py", "b.py")
+        a.write_bytes(b"swarm a\n")
+        b.write_bytes(b"swarm b\n")
+        self.run_tool("seal", sid)
+        b.write_bytes(b"user after swarm\n")
+        self.assertIn("b.py", self.run_tool("restore", sid, ok=False))
+        self.assertEqual(a.read_bytes(), b"swarm a\n")
+        self.assertEqual(b.read_bytes(), b"user after swarm\n")
+
+    def test_interrupted_run_needs_force_and_keeps_a_copy(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        path.write_bytes(b"half finished\n")
+        self.assertIn("not sealed", self.run_tool("restore", sid, ok=False))
+        self.assertEqual(path.read_bytes(), b"half finished\n")
+        out = self.run_tool("restore", sid, "--force")
+        self.assertEqual(path.read_bytes(), b"mine\n")
+        kept = Path(out.splitlines()[-1].split(": ", 1)[1])
+        self.assertIn(b"half finished\n", [p.read_bytes() for p in kept.iterdir()])
+
+    def test_paths_outside_the_project(self) -> None:
+        (self.base / "secret.txt").write_text("x")
+        self.assertIn("outside", self.run_tool("save", "../secret.txt", ok=False))
+
+    def test_git_internals_and_folders(self) -> None:
+        (self.root / "pkg").mkdir()
+        self.run_tool("save", ".git/config", ok=False)
+        self.assertIn("not a regular file", self.run_tool("save", "pkg", ok=False))
+
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_symlinked_file_and_folder(self) -> None:
+        (self.base / "real").mkdir()
+        (self.base / "real/a.py").write_text("x")
+        (self.root / "link").symlink_to(self.base / "real")
+        (self.root / "a.py").symlink_to(self.base / "real/a.py")
+        self.assertIn("symlink", self.run_tool("save", "a.py", ok=False))
+        self.assertIn("symlink", self.run_tool("save", "link/a.py", ok=False))
+
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_folder_swapped_for_symlink_before_restore(self) -> None:
+        self.write("pkg/a.py", b"mine\n")
+        sid = self.save("pkg/a.py")
+        self.run_tool("seal", sid)
+        (self.root / "pkg").rename(self.base / "elsewhere")
+        (self.base / "elsewhere/a.py").write_bytes(b"other\n")
+        (self.root / "pkg").symlink_to(self.base / "elsewhere")
+        self.run_tool("restore", sid, "--force", ok=False)
+        self.assertEqual((self.base / "elsewhere/a.py").read_bytes(), b"other\n")
+
+    def test_damaged_snapshot(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        (store / "saved" / "0").write_bytes(b"corrupt")
+        self.assertIn("damaged", self.run_tool("restore", sid, ok=False))
+        self.assertEqual(path.read_bytes(), b"swarm\n")
+
+    def test_id_cannot_point_at_another_folder(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        store.rename(self.base / "planted")
+        planted = os.path.relpath(self.base / "planted", store.parent)
+        path.write_bytes(b"current\n")
+        self.assertIn("no snapshot", self.run_tool("restore", planted, "--force", ok=False))
+        self.assertEqual(path.read_bytes(), b"current\n")
+
+    def test_unknown_or_unsafe_id(self) -> None:
+        for sid in ("nope", "../x", "/etc"):
+            self.assertIn("no snapshot", self.run_tool("restore", sid, ok=False))
+
+
+class NoGitTests(SnapshotCase):
+    use_git = False
+
+    def test_works_without_git(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        self.run_tool("restore", sid)
+        self.assertEqual(path.read_bytes(), b"mine\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

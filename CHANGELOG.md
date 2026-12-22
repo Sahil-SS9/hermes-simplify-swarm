@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Unit tests for the validator and scorer, run in CI.
+- `scripts/snapshot.py` saves files before they are edited and undoes only those
+  edits, leaving uncommitted work and the git index as they were.
 
 ## [2.0.0] - 2026-08-16
 
