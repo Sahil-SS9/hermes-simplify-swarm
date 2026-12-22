@@ -52,9 +52,9 @@ with a deterministic policy, rather than relying on the model to refuse
 
 ## Reporting a vulnerability
 
-Open a private issue or email the maintainer (see `README.md`). Do not open a
-public issue for a security-sensitive finding. The maintainer treats a
-skill-content backdoor or an injection vector as a priority fix.
+Use **Report a vulnerability** on the repository's Security tab. If you do not see
+it, open an issue that asks for a private contact and leave the details out. The
+maintainer treats a skill-content backdoor or an injection vector as a priority fix.
 
 ## Reviewing a contribution
 

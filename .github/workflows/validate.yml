@@ -21,7 +21,7 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest discover -s tests
 
-      - name: Structural validation (frontmatter, links, read-only subagents)
+      - name: Structural validation (frontmatter, links, unsafe instructions)
         run: python3 scripts/validate.py
 
       - name: Eval harness sanity check (oracle F1 must be 1.0)

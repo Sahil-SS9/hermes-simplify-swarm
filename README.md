@@ -169,7 +169,7 @@ simplify:
 The repo ships a deterministic validator and a detection benchmark:
 
 ```bash
-python3 scripts/validate.py                          # structure: frontmatter, links, read-only agents
+python3 scripts/validate.py                          # structure, links and unsafe instructions
 python3 scripts/score.py evals/findings.sample.json  # oracle sanity check (F1 = 1.0)
 ```
 
