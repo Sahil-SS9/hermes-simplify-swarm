@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Merge the agents' findings.
+
+    python3 scripts/findings.py merge REPORT [REPORT ...] --out merged.json
+
+Each REPORT is one agent's JSON, with or without a code fence around it. Every
+finding ends up kept, counted as a duplicate (same file, line and subcategory) or
+listed as rejected with the reason. The tier is the higher of what the agent said
+and the lowest tier the type of change allows.
+
+Stdlib-only. Exit 0 on success, 1 on refusal, 2 if a report could not be read.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+TIERS = ("SAFE", "CAREFUL", "RISKY")
+REQUIRED = ("id", "file", "line", "language", "category", "subcategory", "description",
+            "override_risk", "evidence")
+# Pure deletions and inlines. Anything not listed needs at least a test run per file.
+DELETIONS = {"unused_import", "unused_variable", "unused_export", "unreachable_branch",
+             "commented_code", "stale_flag", "unused_dep", "extra_comment", "what_comment",
+             "stale_comment", "pass_through", "any_cast"}
+# Fixes that change behaviour.
+BEHAVIOUR = {"n_plus_one", "memory_leak", "concurrency", "leaky_abstraction", "silent_failure"}
+
+
+def floor(finding: dict) -> str:
+    if (finding["category"] in BEHAVIOUR or finding.get("breaking_change")
+            or finding.get("is_public_api")):
+        return "RISKY"
+    return "SAFE" if finding["subcategory"] in DELETIONS else "CAREFUL"
+
+
+def read_report(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8-sig")
+    fenced = re.search(r"```(?:json)?\s*\n(.*?)\n```", text, re.S)
+    report = json.loads(fenced.group(1) if fenced else text)
+    if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
+        raise ValueError("no 'findings' list")
+    return report
+
+
+def problem(finding: object) -> str | None:
+    if not isinstance(finding, dict):
+        return "not an object"
+    missing = [name for name in REQUIRED if finding.get(name) in (None, "")]
+    if missing:
+        return "missing " + ", ".join(missing)
+    if finding["override_risk"] not in TIERS:
+        return f"unknown risk {finding['override_risk']!r}"
+    return None
+
+
+def merge(paths: list[str]) -> dict:
+    kept: dict[tuple, dict] = {}
+    rejected, errors, ids = [], [], set()
+    total = duplicates = 0
+    for name in paths:
+        try:
+            report = read_report(Path(name))
+        except (OSError, ValueError) as exc:
+            errors.append({"report": name, "reason": str(exc)})
+            continue
+        agent = str(report.get("agent") or Path(name).stem)
+        for finding in report["findings"]:
+            total += 1
+            reason = problem(finding)
+            if reason:
+                rejected.append({"agent": agent, "reason": reason, "finding": finding})
+                continue
+            key = (str(finding["file"]), str(finding["line"]), str(finding["subcategory"]))
+            tier = max(finding["override_risk"], floor(finding), key=TIERS.index)
+            if key in kept:
+                duplicates += 1
+                entry = kept[key]
+                entry["tier"] = max(entry["tier"], tier, key=TIERS.index)
+                if agent not in entry["agents"]:
+                    entry["agents"].append(agent)
+                continue
+            ident, n = str(finding["id"]), 2
+            while ident in ids:
+                ident, n = f"{finding['id']}-{n}", n + 1
+            ids.add(ident)
+            kept[key] = dict(finding, id=ident, tier=tier, agents=[agent], status="open")
+    findings = sorted(kept.values(),
+                      key=lambda f: (TIERS.index(f["tier"]), str(f["file"]), str(f["line"])))
+    return {"findings": findings, "rejected": rejected, "errors": errors,
+            "counts": {"in": total, "kept": len(findings), "duplicates": duplicates,
+                       "rejected": len(rejected)}}
+
+
+def show(result: dict) -> None:
+    c = result["counts"]
+    print(f"{c['in']} findings in: {c['kept']} kept, {c['duplicates']} duplicates, "
+          f"{c['rejected']} rejected")
+    for f in result["findings"]:
+        print(f"  [{f['tier']}] {f['id']} {f['file']}:{f['line']} {f['subcategory']}: {f['description']}")
+    for r in result["rejected"]:
+        print(f"  REJECTED from {r['agent']}: {r['reason']}")
+    for e in result["errors"]:
+        print(f"  UNREADABLE {e['report']}: {e['reason']}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Merge the agents' findings.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    merging = sub.add_parser("merge")
+    merging.add_argument("reports", nargs="+")
+    merging.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")
+    result = merge(args.reports)
+    args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    show(result)
+    return 2 if result["errors"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

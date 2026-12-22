@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `scripts/findings.py` merges the agents' reports, accounts for every finding and
+  sets the lowest risk tier each type of change allows.
 - `scripts/measure.py` reports lines added and removed, and Python complexity
   before and after. The final report includes it, and growth needs a reason.
 - `scripts/testgate.py` refuses to start on failing tests, and afterwards needs a

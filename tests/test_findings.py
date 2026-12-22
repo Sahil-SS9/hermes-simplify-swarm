@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+
+
+def finding(ident: str, **changes) -> dict:
+    base = {"id": ident, "file": "a.py", "line": 3, "language": "python", "category": "dead_code",
+            "subcategory": "unused_import", "description": "d", "current_code": "import os",
+            "suggested_change": None, "confidence": "high", "override_risk": "SAFE",
+            "evidence": "searched: no use"}
+    return dict(base, **changes)
+
+
+class FindingsCase(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name).resolve()
+
+    def tool(self, *args: str):
+        done = subprocess.run([sys.executable, str(SCRIPTS / "findings.py"), *args], cwd=self.dir,
+                              capture_output=True, text=True)
+        self.assertNotIn("Traceback", done.stderr)
+        return done
+
+    def report(self, agent: str, *findings: dict, **extra) -> str:
+        path = self.dir / f"{agent}.json"
+        path.write_text(json.dumps(dict({"agent": agent, "findings": list(findings)}, **extra)))
+        return path.name
+
+    def merge(self, *args: str, code: int = 0) -> dict:
+        done = self.tool("merge", *args, "--out", "merged.json")
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.output = done.stdout
+        return json.loads((self.dir / "merged.json").read_text())
+
+
+class MergeTests(FindingsCase):
+    def test_every_finding_is_accounted_for(self) -> None:
+        one = self.report("hygiene", finding("hyg-001"), finding("hyg-002", line=9),
+                          {"id": "hyg-003", "file": "a.py"})
+        two = self.report("clarity", finding("cla-001"))
+        merged = self.merge(one, two)
+        self.assertEqual(merged["counts"], {"in": 4, "kept": 2, "duplicates": 1, "rejected": 1})
+        self.assertIn("evidence", merged["rejected"][0]["reason"])
+
+    def test_the_type_of_change_sets_the_lowest_tier(self) -> None:
+        cases = {"unused_import": "SAFE", "commented_code": "SAFE", "generic_name": "CAREFUL",
+                 "nested_ternary": "CAREFUL", "something_new": "CAREFUL"}
+        findings = [finding(f"x-{i}", line=i, subcategory=name) for i, name in enumerate(cases)]
+        findings += [finding("y", line=90, category="silent_failure", subcategory="empty_catch"),
+                     finding("z", line=91, category="concurrency", subcategory="race"),
+                     finding("p", line=92, breaking_change=True)]
+        tiers = {f["id"]: f["tier"] for f in self.merge(self.report("hygiene", *findings))["findings"]}
+        self.assertEqual([tiers[f"x-{i}"] for i in range(len(cases))], list(cases.values()))
+        self.assertEqual((tiers["y"], tiers["z"], tiers["p"]), ("RISKY", "RISKY", "RISKY"))
+
+    def test_a_tier_is_never_lowered(self) -> None:
+        merged = self.merge(self.report("hygiene", finding("h", override_risk="RISKY")),
+                            self.report("clarity", finding("c")))
+        self.assertEqual(merged["findings"][0]["tier"], "RISKY")
+
+    def test_fenced_json_is_read(self) -> None:
+        body = json.dumps({"agent": "hygiene", "findings": [finding("h")]})
+        (self.dir / "f.json").write_text(f"Here you go:\n```json\n{body}\n```\n")
+        self.assertEqual(self.merge("f.json")["counts"]["kept"], 1)
+
+    def test_unreadable_report_is_never_dropped_silently(self) -> None:
+        (self.dir / "bad.json").write_text("{ not json")
+        merged = self.merge(self.report("hygiene", finding("h")), "bad.json", "missing.json", code=2)
+        self.assertEqual([e["report"] for e in merged["errors"]], ["bad.json", "missing.json"])
+        self.assertEqual(merged["counts"]["kept"], 1)
+
+    def test_repeated_ids_are_made_unique(self) -> None:
+        merged = self.merge(self.report("hygiene", finding("h"), finding("h", line=8)))
+        self.assertEqual(len({f["id"] for f in merged["findings"]}), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

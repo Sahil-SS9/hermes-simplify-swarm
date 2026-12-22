@@ -189,6 +189,11 @@ in context is scoped to one file at a time to avoid context overflow.
 When all three agents return, merge their findings into a single change plan. Each
 agent returns structured JSON (see the agent definitions for the output schema).
 
+Save each agent's JSON to a file outside the project, then merge them:
+`python3 <skill-dir>/scripts/findings.py merge hygiene.json clarity.json correctness.json --out merged.json`
+It de-duplicates, rejects findings without evidence and sets the lowest tier each type of
+change allows. Without Python, apply the same rules by hand.
+
 **Merge rules:**
 
 1. **De-duplicate:** if two agents flag the same line for the same reason, keep one.
@@ -206,12 +211,7 @@ agent returns structured JSON (see the agent definitions for the output schema).
    call sites — promote it to the top of the SAFE tier regardless of which agent(s)
    flagged it. Three-agent agreement is a strong signal the issue is real and
    urgent. Apply it first and call it out prominently in the report.
-7. **Verify-before-accept:** before a finding with `confidence: "high"` or
-   `override_risk: "RISKY"` is accepted into the plan, re-read it against the
-   tree yourself — grep the cited `file:line`, read both sides of the call chain
-   (throw site AND catch site), and confirm the fix is safe in context. Findings
-   that don't survive verification are downgraded (confidence/risk) or dropped;
-   note the correction so the agents aren't trusted blindly next run.
+7. **Verify before accepting:** see the verification pass below.
 
 **Consolidation output** — a single structured plan:
 
@@ -333,7 +333,7 @@ uncommitted and say so. Stage by file name; use "simplify(clarity): {description
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
 an export or public API. If it is, escalate to RISKY tier.
 
-**Concurrency fixes** (a race on shared state, lock scope): use
+**Concurrency fixes** (RISKY; a race on shared state, lock scope): use
 [`references/concurrency-fix-patterns.md`](references/concurrency-fix-patterns.md).
 Do not hold a lock during CPU-bound or I/O-bound work.
 
