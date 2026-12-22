@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -40,7 +41,9 @@ class ReleaseTests(RepoCopyTestCase):
             project.mkdir()
             (project / "a.py").write_text("mine\n")
             saved = subprocess.run([sys.executable, str(skill / "scripts/snapshot.py"), "save", "a.py"],
-                                   cwd=project, capture_output=True, text=True)
+                                   cwd=project, capture_output=True, text=True,
+                                   # The temp folder may sit inside someone's repository.
+                                   env=dict(os.environ, GIT_CEILING_DIRECTORIES=tmp))
             self.assertEqual(saved.returncode, 0, saved.stderr)
 
     @unittest.skipIf(sys.platform == "win32", "POSIX shell commands")
