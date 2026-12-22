@@ -12,7 +12,7 @@ Checks:
   6. No machine-local paths in the skill's loadable content (SKILL.md, references)
   7. No directive-injection markers in the skill's loadable content
   8. No git commands that throw away uncommitted work
-  9. No test or build command piped in a way that hides its exit code
+  9. No test or build command run in a way that hides its exit code
 """
 
 from __future__ import annotations
@@ -194,30 +194,44 @@ def check_no_directive_injection() -> None:
 
 # The swarm runs on uncommitted changes, so these would delete the user's work.
 DISCARD_RE = re.compile(
-    r"git (?:checkout (?:--|\.)|restore\b|reset [^`\n]*--hard|clean\b|stash\b)[^`\n]*"
+    r"\bgit\b[^`\n]*? (?:"
+    r"checkout\b[^`\n]*? (?:--(?!\S)|--force\b|-f\b|\.)"
+    r"|switch\b[^`\n]*? (?:--force\b|-f\b|--discard-changes\b)"
+    r"|reset\b[^`\n]*--hard"
+    r"|(?:restore|clean|stash|checkout-index|read-tree|rm)\b"
+    r")[^`\n]*"
 )
+
+
+def joined_lines(path: Path) -> str:
+    """File text with shell line continuations joined, so a command is one line."""
+    return path.read_text(encoding="utf-8", errors="ignore").replace("\\\n", " ")
 
 
 def check_no_discard_commands() -> None:
     for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
         if not f.is_file():
             continue
-        for m in DISCARD_RE.finditer(f.read_text(encoding="utf-8", errors="ignore")):
+        for m in DISCARD_RE.finditer(joined_lines(f)):
             err(f"{f.relative_to(ROOT)}: discards uncommitted work -> {m.group(0)}")
 
 
 # --- 8. No hidden exit codes ----------------------------------------------------
 
-# `tests | tail` reports the exit code of tail, so a failing suite looks green.
-PIPED_CHECK_RE = re.compile(r"(\{project_\w+_command\})[^\n`]*(?<!\|)\|(?!\|)")
+# `tests | tail` and `tests || true` report the second command, so a failing
+# suite looks green.
+HIDDEN_EXIT_RE = re.compile(
+    r"(\{project_\w+_command\}|\b(?:pytest|(?:npm|pnpm|yarn)(?: run)? test|(?:go|cargo) test)\b)"
+    r"[^\n`]*[|;]"
+)
 
 
 def check_no_hidden_exit_codes() -> None:
     for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
         if not f.is_file():
             continue
-        for m in PIPED_CHECK_RE.finditer(f.read_text(encoding="utf-8", errors="ignore")):
-            err(f"{f.relative_to(ROOT)}: a pipe hides the exit code of {m.group(1)}")
+        for m in HIDDEN_EXIT_RE.finditer(joined_lines(f)):
+            err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1)}")
 
 
 # --- main ---------------------------------------------------------------------

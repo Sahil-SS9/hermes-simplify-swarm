@@ -42,7 +42,12 @@ class ValidateTests(RepoCopyTestCase):
     def test_commands_that_discard_user_work(self) -> None:
         for command in ("git checkout -- .", "git checkout .", "git checkout -- src/a.py",
                         "git restore .", "git restore src/a.py", "git reset --hard",
-                        "git reset -q --hard HEAD", "git clean -fd", "git stash"):
+                        "git reset -q --hard HEAD", "git clean -fd", "git stash",
+                        "git checkout HEAD -- a.py", "git checkout HEAD .", "git checkout -f",
+                        "git -C . reset --hard", "git --no-pager checkout -- .",
+                        "git switch --discard-changes other", "git switch -f other",
+                        "git checkout-index -f -a", "git read-tree -u --reset HEAD",
+                        "git rm -qf a.py", "git checkout \\\n  -- ."):
             for rel in ("SKILL.md", "references/corrections.md"):
                 with self.subTest(command=command, file=rel):
                     path = self.repo / rel
@@ -52,14 +57,24 @@ class ValidateTests(RepoCopyTestCase):
                     path.write_text(original, encoding="utf-8")
 
     def test_harmless_git_commands_are_allowed(self) -> None:
-        self.append("SKILL.md", "\n`git checkout main`, `git diff --cached`, `git blame`\n")
+        self.append("SKILL.md", "\n`git checkout main`, `git switch main`, `git diff --cached`, `git blame`\n")
         self.assertEqual(run_script(self.repo, "validate.py").returncode, 0)
 
-    def test_piped_check_command_hides_failure(self) -> None:
-        for name in ("project_test_command", "project_build_command"):
-            with self.subTest(name=name):
-                self.append("SKILL.md", f"\n{{{name}}} 2>&1 | tail -5\n")
-                self.assert_rejected(f"hides the exit code of {{{name}}}")
+    def test_commands_that_hide_a_failing_check(self) -> None:
+        for command in ("{project_test_command} 2>&1 | tail -5", "{project_build_command} | tail",
+                        "{project_test_command} || true", "{project_test_command}; echo done",
+                        "{project_test_command} 2>&1 \\\n  | tail -5", "pytest 2>&1 | tail -5",
+                        "npm test | tail -20", "cargo test | grep FAILED"):
+            with self.subTest(command=command):
+                path = self.repo / "SKILL.md"
+                original = path.read_text(encoding="utf-8")
+                self.append("SKILL.md", f"\n```bash\n{command}\n```\n")
+                self.assert_rejected("hides the exit code")
+                path.write_text(original, encoding="utf-8")
+
+    def test_checks_that_keep_their_exit_code_are_allowed(self) -> None:
+        self.append("SKILL.md", "\n{project_test_command} && {project_build_command}\n`pytest` | `npm test`\n")
+        self.assertEqual(run_script(self.repo, "validate.py").returncode, 0)
 
 
 if __name__ == "__main__":
