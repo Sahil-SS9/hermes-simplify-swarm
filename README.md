@@ -127,8 +127,8 @@ Simplify Swarm follows the open Agent Skills standard: a `SKILL.md` plus
 `references/` and `scripts/` folders. Install it wherever your harness loads skills:
 
 ```bash
-git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git
-mkdir -p <your-harness-skill-dir>/simplify-swarm
+git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git && \
+mkdir -p <your-harness-skill-dir>/simplify-swarm && \
 cp -r hermes-simplify-swarm/SKILL.md hermes-simplify-swarm/references \
   hermes-simplify-swarm/scripts <your-harness-skill-dir>/simplify-swarm/
 ```

@@ -44,6 +44,21 @@ class ReleaseTests(RepoCopyTestCase):
             self.assertEqual(saved.returncode, 0, saved.stderr)
 
     @unittest.skipIf(sys.platform == "win32", "POSIX shell commands")
+    def test_install_stops_when_the_clone_fails(self) -> None:
+        # An old clone in the way must not be copied over the skill as if it were new.
+        section = read("README.md").split("## Installation", 1)[1]
+        block = re.search(r"```bash\n(.*?)```", section, re.S).group(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            self.repo.rename(work / "hermes-simplify-swarm")
+            steps = block.replace("git clone https://github.com/Sahil-SS9/hermes-simplify-swarm.git", "false")
+            self.assertNotEqual(steps, block)
+            steps = steps.replace("<your-harness-skill-dir>", str(work / "skills"))
+            result = subprocess.run(["sh", "-c", steps], cwd=work, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((work / "skills").exists())
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell commands")
     def test_readme_update_steps(self) -> None:
         section = read("README.md").split("## Installation", 1)[1].split("\n## ", 1)[0]
         blocks = re.findall(r"```bash\n(.*?)```", section, re.S)
