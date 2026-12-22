@@ -30,6 +30,8 @@ across sessions and evade detection).
 - **Undo touches only its own edits.** Files are saved before editing and restored
   from that copy. The undo tool works only on regular files inside the project,
   refuses symlinks and hard links, and stops if a file changed after the swarm's edit.
+  One limit remains: a save that lands between the last check of a file and its
+  replacement, a gap of well under a millisecond for ordinary files, is lost.
 - **Deterministic gate.** `python3 scripts/validate.py` rejects structural
   violations (malformed frontmatter, broken links) and directive-injection
   patterns before merge.

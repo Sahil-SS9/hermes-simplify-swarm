@@ -28,6 +28,10 @@ restore refuses and names the file. Do not reach for `--force`: show the user th
 file and ask. The same applies when a run was interrupted before the seal.
 Whatever a restore replaces is kept, and the command prints where.
 
+Before a restore, tell the user not to save files until it finishes. A save that
+lands between restore's last check of a file and its replacement is lost, with no
+copy kept.
+
 ## Without Python
 
 1. Before editing, make a new empty folder outside the project for this batch. Copy

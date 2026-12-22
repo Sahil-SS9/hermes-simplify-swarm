@@ -25,6 +25,10 @@ edits. The install steps now copy `scripts/` as well, and the README has update 
 - Cleanups are left uncommitted unless the user asks for commits and started with a
   clean tree, so unfinished work is never swept into a commit.
 
+### Known limit
+- Do not save files while an undo is running: a save that lands in the instant a
+  file is being replaced is lost.
+
 ## [2.0.0] - 2026-08-16
 
 ### Added

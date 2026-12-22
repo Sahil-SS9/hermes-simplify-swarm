@@ -101,6 +101,10 @@ explicit pre-authorisation ("simplify and apply everything safe") or
 a test fails, it undoes its own edits and leaves your uncommitted changes in place. It
 does not commit unless you ask and your tree was clean when it started.
 
+**Do not save files while an undo is running.** The undo checks each file just before
+replacing it, but a save that lands in the instant between is lost, with no copy kept.
+For ordinary source files that gap is well under a millisecond.
+
 ## Supported languages
 
 | Language | Coverage |
