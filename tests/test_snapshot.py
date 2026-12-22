@@ -146,6 +146,10 @@ class RestoreTests(SnapshotCase):
         alias = self.base / "alias"
         alias.symlink_to(self.root)
         self.save(str(alias / "pkg/a.py"))
+        shortcut = self.base / "shortcut"
+        shortcut.symlink_to(self.root / "pkg")
+        self.save(str(shortcut / "a.py"))
+        self.assertIn("outside", self.run_tool("save", str(shortcut / "../../x.py"), ok=False))
 
     def test_output_that_the_terminal_cannot_encode(self) -> None:
         root = self.root / "caf\u00e9"

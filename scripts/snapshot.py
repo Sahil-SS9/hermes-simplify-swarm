@@ -98,8 +98,8 @@ def relative(root: Path, name: str) -> str:
     # normpath, not resolve: resolving would hide a symlink from check_path
     full = Path(os.path.normpath(Path.cwd().resolve() / name))
     if not full.is_relative_to(root):  # the project may have been reached through a symlink
-        same = next((p for p in full.parents if p.exists() and p.samefile(root)), None)
-        full = root / full.relative_to(same) if same else full
+        same = next((p for p in reversed(full.parents) if p.resolve().is_relative_to(root)), None)
+        full = same.resolve() / full.relative_to(same) if same else full
     if not full.is_relative_to(root):
         raise Refused(f"{name}: outside the project")
     rel = full.relative_to(root)
