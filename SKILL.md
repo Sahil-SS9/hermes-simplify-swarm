@@ -288,9 +288,9 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
   comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
-# After applying all SAFE changes. {project_test_folder} is the folder the tests are
-# normally run from (the repository root or a package), not where the test files are.
-# The brackets bring the shell back to the top. Run every later check the same way.
+# After applying all SAFE changes. {project_test_folder} is where the tests are normally
+# run from (repository root or package), not where the test files are. The brackets
+# bring the shell back to the top. Run every later check the same way.
 (cd {project_test_folder} && {project_test_command})
 ```
 
