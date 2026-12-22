@@ -49,3 +49,10 @@ grep -rn "except Exception:" --include="*.py"
 
 - `except ImportError:` at a top-level try often guards an optional dependency — read the callee before flagging as swallowed.
 - `vulture` false-positives on dynamic access (`getattr`, `globals()[name]`, plugin registries). Grep before removing.
+
+## sqlite3 connections
+
+`with sqlite3.connect(path) as con:` commits or rolls back but does **not** close the
+connection. Fix an unclosed one with `contextlib.closing(sqlite3.connect(path))`, or
+`.close()` in `finally`. CPython closes an unreferenced connection when it is collected,
+so measure before calling it a leak: a small, bounded growth is low severity.
