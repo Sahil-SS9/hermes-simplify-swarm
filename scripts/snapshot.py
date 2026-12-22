@@ -202,7 +202,10 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
         try:
             path = check_path(root, entry["path"])
             if exists(path):
-                write_atomic(replaced / str(i), path.read_bytes(), mode_of(path))
+                data = path.read_bytes()
+                write_atomic(replaced / str(i), data, mode_of(path))
+                if path.read_bytes() != data:
+                    raise Refused(f"{entry['path']}: changed during the restore")
             if entry["before"]:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])

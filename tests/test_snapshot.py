@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -220,6 +221,27 @@ class RefusalTests(SnapshotCase):
         self.assertEqual(path.stat().st_mode & 0o777, 0o755)
         kept = Path(self.run_tool("restore", sid, "--force").split(": ", 1)[1])
         self.assertEqual((kept / "0").stat().st_mode & 0o777, 0o755)
+
+    def test_edit_that_lands_during_the_restore(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        spec = importlib.util.spec_from_file_location("snapshot", SCRIPT)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        original = tool.write_atomic
+
+        def editor_saves_after_the_copy(target: Path, data: bytes, mode: int) -> None:
+            original(target, data, mode)
+            if target.parent.name.startswith("replaced-"):
+                path.write_bytes(b"saved by the user\n")
+
+        with mock.patch.object(tool, "write_atomic", editor_saves_after_the_copy):
+            with self.assertRaisesRegex(tool.Refused, "changed during the restore"):
+                tool.restore(self.root, store.parent, sid, False)
+        self.assertEqual(path.read_bytes(), b"saved by the user\n")
 
     def test_paths_outside_the_project(self) -> None:
         (self.base / "secret.txt").write_text("x")
