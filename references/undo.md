@@ -43,8 +43,10 @@ copy kept.
    files with the same name do not overwrite each other. Note which files did not
    exist yet.
 2. Straight after editing, copy your edited versions into a second folder the same way.
-3. To undo, first compare each file with your edited copy. If they differ, someone
-   changed it after you: stop and ask the user. Otherwise copy the saved version
-   back, and delete only the files you created.
+3. To undo, ask the user not to save until you finish. Compare each file with your
+   edited copy. If they differ, someone changed it after you: stop and ask the user.
+   Otherwise, in a single command, move the file into a third folder and copy the saved
+   version back. A file you created is only moved. A save made after your comparison
+   is then in the third folder, so tell the user where that is.
 
 If neither method is possible, do not apply changes. Report the findings instead.

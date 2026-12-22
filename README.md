@@ -104,7 +104,9 @@ does not commit unless you ask and your tree was clean when it started.
 **Do not save files while the swarm is editing or undoing.** An edit you save while it
 is still editing is undone along with its own if a check then fails. A copy is kept, but
 you have to fetch it from the snapshot folder. During an undo, a save that lands between
-the last check of a file and its replacement is lost, with no copy kept.
+the last check of a file and its replacement is lost, with no copy kept. With the undo
+tool that gap is usually under a millisecond, longer on a busy machine. Without Python the
+agent undoes by hand, and the gap can be several seconds.
 
 ## Supported languages
 
