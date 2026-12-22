@@ -28,6 +28,10 @@ restore refuses and names the file. Do not reach for `--force`: show the user th
 file and ask. The same applies when a run was interrupted before the seal.
 Whatever a restore replaces is kept, and the command prints where.
 
+The tool cannot tell an edit the user saves before the seal from your own, so a restore
+undoes both. Ask the user not to save these files while you edit, and after any restore
+tell them where the replaced versions are.
+
 Before a restore, tell the user not to save files until it finishes. A save that
 lands between restore's last check of a file and its replacement is lost, with no
 copy kept.

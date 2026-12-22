@@ -26,8 +26,9 @@ edits. The install steps now copy `scripts/` as well, and the README has update 
   clean tree, so unfinished work is never swept into a commit.
 
 ### Known limit
-- Do not save files while an undo is running: a save that lands in the instant a
-  file is being replaced is lost.
+- Do not save files while the swarm is editing or undoing. An edit saved while it
+  edits is undone along with its own, and only a copy is kept. A save that lands
+  between the last check of a file and its replacement is lost.
 
 ## [2.0.0] - 2026-08-16
 
