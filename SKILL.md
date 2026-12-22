@@ -266,6 +266,9 @@ Runs only after the approval gate clears. Apply changes in risk-tier order,
 narrating per tier. After each tier: run tests. If tests fail, undo that tier's
 changes and escalate.
 
+**Keep it small.** Make the smallest change that fixes each finding. Do not rewrite or
+reformat the code around it.
+
 **Save before you edit.** The files usually hold the user's uncommitted work.
 Before each batch of edits, snapshot every file it will touch, and undo only from
 that snapshot. Never reset files with git. Use `scripts/snapshot.py`; the steps, and a
@@ -349,6 +352,9 @@ apply, modify, or ignore.
 Climb the verification ladder in [`references/verification.md`](references/verification.md):
 syntax, smoke, unit, integration, then build. All that apply must pass. If any fails,
 restore the last tier's snapshots, newest first, and report.
+
+Then measure: `python3 <skill-dir>/scripts/measure.py ID...` (every snapshot ID, oldest
+first) and put its lines in the final report. If it says GREW, give the reason or undo.
 
 ### Terminal states
 
