@@ -117,7 +117,8 @@ the three tables, and register it above. See [`CONTRIBUTING.md`](CONTRIBUTING.md
 Identify what code to analyze. Default: recently modified code in the current session.
 
 ```bash
-cd "$(git rev-parse --show-toplevel)"   # paths below start here; go back to run tests
+# Paths below start at the top of the repository
+cd "$(git rev-parse --show-toplevel)"
 
 # Primary: staged changes
 git diff --cached --name-only 2>/dev/null
@@ -287,8 +288,8 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
   comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
-# After applying all SAFE changes, from the folder the tests normally run in
-{project_test_command}
+# After applying all SAFE changes. The brackets bring the shell back to the top
+(cd {project_test_folder} && {project_test_command})
 ```
 
 Judge the result by the command's own exit code. Do not pipe it through `tail` or
