@@ -170,19 +170,24 @@ def restore(root: Path, base: Path, sid: str, force: bool) -> Path:
     replaced = store / f"replaced-{time.time_ns()}"
     replaced.mkdir(mode=0o700)
     for i, entry in enumerate(record["files"]):
-        path = check_path(root, entry["path"])
-        if exists(path):
-            write_atomic(replaced / str(i), path.read_bytes(), 0o600)
-        if entry["before"]:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])
-        else:
-            path.unlink(missing_ok=True)
-            for folder in entry["new_dirs"]:
-                try:
-                    (root / folder).rmdir()
-                except OSError:  # missing, or holds files that are not ours
-                    pass
+        try:
+            path = check_path(root, entry["path"])
+            if exists(path):
+                write_atomic(replaced / str(i), path.read_bytes(), 0o600)
+            if entry["before"]:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                write_atomic(path, (store / "saved" / str(i)).read_bytes(), entry["mode"])
+            else:
+                path.unlink(missing_ok=True)
+        except (Refused, OSError) as exc:
+            raise Refused(f"stopped part way: {i} of {len(record['files'])} files restored. "
+                          f"{exc}. Fix the cause and run restore again. "
+                          f"Replaced versions are in: {replaced}") from exc
+        for folder in entry.get("new_dirs", []):
+            try:
+                (root / folder).rmdir()
+            except OSError:  # missing, or holds files that are not ours
+                pass
     return replaced
 
 

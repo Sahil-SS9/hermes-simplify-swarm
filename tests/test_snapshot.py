@@ -169,6 +169,22 @@ class RefusalTests(SnapshotCase):
         kept = Path(out.splitlines()[-1].split(": ", 1)[1])
         self.assertIn(b"half finished\n", [p.read_bytes() for p in kept.iterdir()])
 
+    @unittest.skipIf(os.name == "nt" or os.access("/", os.W_OK), "needs a read-only folder")
+    def test_restore_that_stops_part_way_says_so(self) -> None:
+        first, second = self.write("a.py", b"a\n"), self.write("locked/b.py", b"b\n")
+        sid = self.save("a.py", "locked/b.py")
+        first.write_bytes(b"swarm\n")
+        second.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        second.parent.chmod(0o555)
+        self.addCleanup(second.parent.chmod, 0o755)
+        message = self.run_tool("restore", sid, ok=False)
+        self.assertIn("stopped part way: 1 of 2 files", message)
+        self.assertIn("replaced-", message)
+        second.parent.chmod(0o755)
+        self.run_tool("restore", sid)
+        self.assertEqual((first.read_bytes(), second.read_bytes()), (b"a\n", b"b\n"))
+
     def test_paths_outside_the_project(self) -> None:
         (self.base / "secret.txt").write_text("x")
         self.assertIn("outside", self.run_tool("save", "../secret.txt", ok=False))
