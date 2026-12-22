@@ -1,0 +1,34 @@
+# Undoing the Swarm's Edits
+
+The swarm usually runs on uncommitted work. Undo must remove the swarm's edits
+and nothing else, so never undo with a git command that resets files to the last
+commit or to the index: that deletes the user's own unstaged changes too.
+
+## With the snapshot tool
+
+`scripts/snapshot.py` ships with this skill. Run it from inside the project,
+using the skill's own path. It needs Python 3.10 or newer and nothing else.
+
+1. **Before editing**, list every file the edits will touch, including files you
+   will create and every call site of a rename:
+   `python3 <skill-dir>/scripts/snapshot.py save FILE [FILE ...]`
+   Keep the ID it prints.
+2. **Straight after editing**, before running tests: `snapshot.py seal ID`
+3. **If a check fails:** `snapshot.py restore ID`
+
+Take one snapshot for the SAFE tier and a new one for each CAREFUL change. If you
+apply several, undo the newest first.
+
+If a formatter or test run rewrites files, or the user edits one, after the seal,
+restore refuses and names the file. Do not reach for `--force`: show the user the
+file and ask. The same applies when a run was interrupted before the seal.
+Whatever a restore replaces is kept, and the command prints where.
+
+## Without Python
+
+1. Before editing, copy each file you will touch to a folder outside the project.
+   Note which files did not exist yet.
+2. To undo, first confirm nobody has changed the file since your edit. Then copy
+   the saved version back, and delete only the files you created.
+
+If neither method is possible, do not apply changes. Report the findings instead.

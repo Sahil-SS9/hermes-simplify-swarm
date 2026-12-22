@@ -11,6 +11,7 @@ Checks:
   5. Every language pack is registered in SKILL.md's "Supported Languages" table
   6. No machine-local paths in the skill's loadable content (SKILL.md, references)
   7. No directive-injection markers in the skill's loadable content
+  8. No git commands that throw away uncommitted work
 """
 
 from __future__ import annotations
@@ -188,6 +189,22 @@ def check_no_directive_injection() -> None:
                     f"'{m.group(0)}'")
 
 
+# --- 7. No commands that discard user work --------------------------------------
+
+# The swarm runs on uncommitted changes, so these would delete the user's work.
+DISCARD_RE = re.compile(
+    r"git (?:checkout (?:--|\.)|restore\b|reset [^`\n]*--hard|clean\b|stash\b)[^`\n]*"
+)
+
+
+def check_no_discard_commands() -> None:
+    for f in [ROOT / "SKILL.md", *(ROOT / "references").rglob("*.md")]:
+        if not f.is_file():
+            continue
+        for m in DISCARD_RE.finditer(f.read_text(encoding="utf-8", errors="ignore")):
+            err(f"{f.relative_to(ROOT)}: discards uncommitted work -> {m.group(0)}")
+
+
 # --- main ---------------------------------------------------------------------
 
 def main() -> int:
@@ -197,6 +214,7 @@ def main() -> int:
     check_language_packs_registered()
     check_no_machine_paths()
     check_no_directive_injection()
+    check_no_discard_commands()
 
     print("=" * 60)
     if ERRORS:

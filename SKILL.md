@@ -260,8 +260,12 @@ the report exists so the user can veto before files change.
 ### Step 4 — Tiered Application
 
 Runs only after the approval gate clears. Apply changes in risk-tier order,
-narrating per tier. After each tier: run tests. If tests fail, revert that tier's
+narrating per tier. After each tier: run tests. If tests fail, undo that tier's
 changes and escalate.
+
+**Save before you edit.** The files usually hold the user's uncommitted work.
+Before each batch of edits, snapshot every file it will touch, and undo only from
+that snapshot. Never reset files with git. Steps: [`references/undo.md`](references/undo.md).
 
 The tiers track reversibility: SAFE changes are trivially reversible (pure
 deletions), CAREFUL changes are reversible with test coverage (renames,
@@ -285,8 +289,8 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
 ```
 
 If no test command exists: fall back to a syntax check + import-and-instantiate
-smoke test. If either fails, revert all SAFE changes and escalate. If tests fail:
-`git checkout -- .`, report which change caused the failure, escalate.
+smoke test. If any check fails: restore the SAFE snapshot, report which change
+caused the failure, escalate.
 
 **Tier 2 — CAREFUL (apply with verification), one file at a time:**
 - Rename variables (confirm not an exported/public symbol first)
@@ -298,10 +302,11 @@ smoke test. If either fails, revert all SAFE changes and escalate. If tests fail
 
 ```
 for each file with CAREFUL findings:
-    1. Apply all CAREFUL changes for that file
-    2. Run tests
-    3. If pass → commit "simplify(clarity): {description}"
-    4. If fail → revert file, skip, continue
+    1. Snapshot the file, plus every other file the changes touch (e.g. call sites)
+    2. Apply all CAREFUL changes for that file, then seal the snapshot
+    3. Run tests
+    4. If pass → commit "simplify(clarity): {description}"
+    5. If fail → restore the snapshot, skip, continue
 ```
 
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
@@ -337,7 +342,7 @@ before declaring done:
 4. **Integration** — tests exercising cross-module paths
 5. **Build / deploy** — `{project_build_command}` / lint / typecheck
 
-All must pass. If any fail, revert the last tier and report.
+All must pass. If any fail, restore the last tier's snapshots, newest first, and report.
 
 ### Terminal states
 

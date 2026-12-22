@@ -11,6 +11,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `scripts/snapshot.py` saves files before they are edited and undoes only those
   edits, leaving uncommitted work and the git index as they were.
 
+### Fixed
+- Undoing a failed cleanup no longer discards the user's own uncommitted edits.
+  The validator now rejects instructions that would do so.
+
 ## [2.0.0] - 2026-08-16
 
 ### Added
