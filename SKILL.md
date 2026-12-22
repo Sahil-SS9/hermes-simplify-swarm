@@ -190,8 +190,8 @@ When all three agents return, merge their findings into a single change plan. Ea
 agent returns structured JSON (see the agent definitions for the output schema).
 
 Save each agent's JSON to a file outside the project, then merge them:
-`python3 <skill-dir>/scripts/findings.py merge hygiene.json clarity.json correctness.json --out merged.json`
-It de-duplicates, rejects findings without evidence and sets the lowest tier each type of
+`python3 <skill-dir>/scripts/findings.py merge hygiene.json clarity.json correctness.json --out merged.json --scope FILES`
+It lists what was not checked, de-duplicates, rejects findings without evidence and sets the lowest tier each type of
 change allows. Without Python, apply the same rules by hand.
 
 **Merge rules:**
@@ -217,6 +217,7 @@ change allows. Without Python, apply the same rules by hand.
 ## Simplify Swarm — Consolidation Report
 
 ### Scope: {N} files analyzed
+### Not checked: {files and why, or "none"}
 
 ### Hygiene Findings (SAFE — {count} items)
 - [SAFE] path/to/file.ts:42 — Unused import `lodash`

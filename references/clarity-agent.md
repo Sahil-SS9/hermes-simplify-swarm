@@ -63,6 +63,9 @@ Scan for and report:
 
 The shared fields are defined in the skill's finding format; fill every one.
 
+List every file you skipped or only partly read in `not_checked`, as
+`{"file": "...", "reason": "..."}`. Use an empty list only if you read all of them.
+
 Return ONLY this exact JSON structure. No other text.
 
 ```json
@@ -86,6 +89,7 @@ Return ONLY this exact JSON structure. No other text.
       "is_public_api": true
     }
   ],
+  "not_checked": [],
   "summary": "Found {N} issues: {breakdown by category}",
   "naming_suggestions": [
     {

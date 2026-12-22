@@ -93,6 +93,40 @@ class MergeTests(FindingsCase):
         merged = self.merge(self.report("hygiene", finding("h"), finding("h", line=8)))
         self.assertEqual(len({f["id"] for f in merged["findings"]}), 2)
 
+class NotCheckedTests(FindingsCase):
+    def reports(self, **extra) -> list[str]:
+        return [self.report("hygiene", **extra), self.report("clarity"), self.report("correctness")]
+
+    def test_clean_only_when_everything_was_checked(self) -> None:
+        merged = self.merge(*self.reports(), "--scope", "a.py", "b.ts")
+        self.assertEqual(merged["not_checked"], [])
+        self.assertIn("NO ISSUES FOUND", self.output)
+
+    def test_files_an_agent_skipped(self) -> None:
+        skipped = [{"file": "big.py", "reason": "too large"}]
+        merged = self.merge(*self.reports(not_checked=skipped), "--scope", "big.py")
+        self.assertEqual(merged["not_checked"], [{"file": "big.py", "agent": "hygiene", "reason": "too large"}])
+        self.assert_not_clean()
+
+    def test_an_agent_that_never_reported(self) -> None:
+        merged = self.merge(self.report("hygiene"), self.report("clarity"), "--scope", "a.py")
+        self.assertEqual([(n["agent"], n["file"]) for n in merged["not_checked"]], [("correctness", "a.py")])
+        self.assert_not_clean()
+
+    def test_unsupported_language(self) -> None:
+        merged = self.merge(*self.reports(), "--scope", "main.zig")
+        self.assertEqual(merged["not_checked"][0]["reason"], "unsupported language")
+        self.assert_not_clean()
+
+    def test_rejected_findings_are_not_a_clean_result(self) -> None:
+        self.merge(self.report("hygiene", {"id": "h"}), self.report("clarity"),
+                   self.report("correctness"), "--scope", "a.py")
+        self.assert_not_clean()
+
+    def assert_not_clean(self) -> None:
+        self.assertNotIn("NO ISSUES FOUND", self.output)
+        self.assertIn("NOT A CLEAN RESULT", self.output)
+
 
 class StatusTests(FindingsCase):
     """A finding can only be called fixed when the code changed and the tests passed after."""

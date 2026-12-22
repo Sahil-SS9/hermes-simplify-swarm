@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Merge the agents' findings.
 
-    python3 scripts/findings.py merge REPORT [REPORT ...] --out merged.json
+    python3 scripts/findings.py merge REPORT [REPORT ...] --out merged.json [--scope FILE ...]
     python3 scripts/findings.py set merged.json ID STATUS [--reason TEXT]
                                     [--snapshot ID --tests FILE]
 
 Each REPORT is one agent's JSON, with or without a code fence around it. Every
 finding ends up kept, counted as a duplicate (same file, line and subcategory) or
 listed as rejected with the reason. The tier is the higher of what the agent said
-and the lowest tier the type of change allows.
+and the lowest tier the type of change allows. --scope names the files that were
+meant to be analysed; anything skipped, unsupported or missing an agent's report is
+listed as not checked, and only a run with no gaps says "no issues found".
 
 A finding is open, fixed, rejected, deferred or not_checked. "fixed" needs the
 snapshot taken before the edit and the testgate.py state file: the code must have
@@ -29,6 +31,8 @@ from pathlib import Path
 TIERS = ("SAFE", "CAREFUL", "RISKY")
 REQUIRED = ("id", "file", "line", "language", "category", "subcategory", "description",
             "override_risk", "evidence")
+AGENTS = ("hygiene", "clarity", "correctness")
+LANGUAGES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".pyi", ".go", ".rs")
 # Pure deletions and inlines. Anything not listed needs at least a test run per file.
 DELETIONS = {"unused_import", "unused_variable", "unused_export", "unreachable_branch",
              "commented_code", "stale_flag", "unused_dep", "extra_comment", "what_comment",
@@ -64,10 +68,11 @@ def problem(finding: object) -> str | None:
     return None
 
 
-def merge(paths: list[str]) -> dict:
+def merge(paths: list[str], scope: list[str]) -> dict:
     kept: dict[tuple, dict] = {}
     rejected, errors, ids = [], [], set()
     total = duplicates = 0
+    reported, skipped = set(), []
     for name in paths:
         try:
             report = read_report(Path(name))
@@ -75,6 +80,11 @@ def merge(paths: list[str]) -> dict:
             errors.append({"report": name, "reason": str(exc)})
             continue
         agent = str(report.get("agent") or Path(name).stem)
+        reported.add(agent)
+        for item in report.get("not_checked") or []:
+            item = item if isinstance(item, dict) else {"file": str(item)}
+            skipped.append({"file": str(item.get("file", "?")), "agent": agent,
+                            "reason": str(item.get("reason") or "not given")})
         for finding in report["findings"]:
             total += 1
             reason = problem(finding)
@@ -99,7 +109,12 @@ def merge(paths: list[str]) -> dict:
         entry["priority"] = len(entry["agents"])  # how soon to look at it, not how safe it is
     findings = sorted(kept.values(), key=lambda f: (
         TIERS.index(f["tier"]), -f["priority"], str(f["file"]), str(f["line"])))
-    return {"findings": findings, "rejected": rejected, "errors": errors,
+    for file in scope:
+        if not file.lower().endswith(LANGUAGES):
+            skipped.append({"file": file, "agent": "all", "reason": "unsupported language"})
+        skipped += [{"file": file, "agent": agent, "reason": "no report from this agent"}
+                    for agent in AGENTS if agent not in reported]
+    return {"findings": findings, "rejected": rejected, "errors": errors, "not_checked": skipped,
             "counts": {"in": total, "kept": len(findings), "duplicates": duplicates,
                        "rejected": len(rejected)}}
 
@@ -165,6 +180,11 @@ def show(result: dict) -> None:
         print(f"  REJECTED from {r['agent']}: {r['reason']}")
     for e in result["errors"]:
         print(f"  UNREADABLE {e['report']}: {e['reason']}")
+    for n in result["not_checked"]:
+        print(f"  NOT CHECKED {n['file']} by {n['agent']}: {n['reason']}")
+    if not result["findings"]:
+        gaps = result["rejected"] or result["errors"] or result["not_checked"]
+        print("NOT A CLEAN RESULT: see the gaps above" if gaps else "NO ISSUES FOUND")
 
 
 def main() -> int:
@@ -173,6 +193,7 @@ def main() -> int:
     merging = sub.add_parser("merge")
     merging.add_argument("reports", nargs="+")
     merging.add_argument("--out", required=True, type=Path)
+    merging.add_argument("--scope", nargs="*", default=[], help="files meant to be analysed")
     setting = sub.add_parser("set")
     setting.add_argument("merged", type=Path)
     setting.add_argument("id")
@@ -189,7 +210,7 @@ def main() -> int:
             print(f"refused: {exc}", file=sys.stderr)
             return 1
         return 0
-    result = merge(args.reports)
+    result = merge(args.reports, args.scope)
     args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     show(result)
     return 2 if result["errors"] else 0

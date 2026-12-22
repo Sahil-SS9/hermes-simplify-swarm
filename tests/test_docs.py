@@ -8,10 +8,12 @@ from helpers import ROOT
 
 AGENT_RULE = "Do not create, edit or delete any file, including build output."
 
+SKIPPED_RULE = "List every file you skipped or only partly read in `not_checked`"
+
 PROMISES = {
-    "references/hygiene-agent.md": [AGENT_RULE],
-    "references/clarity-agent.md": [AGENT_RULE],
-    "references/correctness-agent.md": [AGENT_RULE],
+    "references/hygiene-agent.md": [AGENT_RULE, SKIPPED_RULE],
+    "references/clarity-agent.md": [AGENT_RULE, SKIPPED_RULE],
+    "references/correctness-agent.md": [AGENT_RULE, SKIPPED_RULE],
     "SKILL.md": [
         "**Save before you edit.**",
         "Please don't save these files while I edit or undo: an edit saved then can be lost.",
