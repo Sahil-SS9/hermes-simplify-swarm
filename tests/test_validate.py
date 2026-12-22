@@ -49,6 +49,8 @@ class ValidateTests(RepoCopyTestCase):
                         "git switch --discard-changes other", "git switch -f other",
                         "git checkout-index -f -a", "git read-tree -u --reset HEAD",
                         "git rm -qf a.py", "git checkout --quiet a.py",
+                        'git -C "$(git rev-parse --show-toplevel)" checkout -- .',
+                        'git -C "../my project" reset --hard', "git.exe reset --hard",
                         "git checkout --theirs a.py", "git checkout -qf",
                         "git switch -qf other", "git checkout \\\n  -- ."):
             for rel in ("SKILL.md", "references/corrections.md"):
@@ -77,6 +79,9 @@ class ValidateTests(RepoCopyTestCase):
                         "npm test | tail -20", "cargo test | grep FAILED",
                         "npx jest | tail", "python -m unittest | tail", "make test | tail",
                         "npm run build | tail", "tsc --noEmit | head",
+                        "pytest; echo done", "npm test; echo done", "cargo test; true",
+                        "npm test > out.txt; tail -5 out.txt",
+                        "go test ./... > out.txt 2>&1; tail -5 out.txt",
                         "| Run | `{project_test_command} 2>&1 \\| tail -5` |",
                         "| Run | {project_build_command} \\| tail |",
                         "| Run | `pytest | tail` |",

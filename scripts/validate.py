@@ -194,7 +194,7 @@ def check_no_directive_injection() -> None:
 
 # The swarm runs on uncommitted changes, so these would delete the user's work.
 DISCARD_RE = re.compile(
-    r"\bgit(?: +-[\w-]+(?:[= ][^\s-]\S*)?){0,4} +(?:"  # options may come first: git -C . reset
+    r"\bgit(?:\.exe)?(?: +-[\w-]+(?:[= ](?:\"[^\"\n]*\"|[^\s-]\S*))?){0,4} +(?:"  # options may come first: git -C . reset
     r"checkout --|checkout\b[^`\n]{0,200}? (?:--(?!\S)|--force\b|-[a-z]*f[a-z]*\b|\.)"
     r"|switch\b[^`\n]{0,200}? (?:--force\b|-[a-z]*f[a-z]*\b|--discard-changes\b)"
     r"|reset\b[^`\n]{0,200}?--(?:hard|merge)"
@@ -224,7 +224,7 @@ HIDDEN_EXIT_RE = re.compile(
     r"(?:(\{project_\w+_command\})[^\n`]*[|;]"
     r"|\b(pytest|unittest|jest|vitest|tox|tsc|make (?:test|check|build)"
     r"|(?:npm|pnpm|yarn|bun)(?: run)? (?:test|build)|(?:go|cargo) (?:test|build|check))\b"
-    r"[^\n`]*\|)"
+    r"[^\n`]*(?:\||; *(?:echo|true|tail|head|cat|grep|exit)\b))"
 )
 # In a table row a pipe is a cell border, unless it is escaped or inside code.
 ROW_RE = re.compile(r"^[ \t]*\|.*", re.M)
