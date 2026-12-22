@@ -165,6 +165,12 @@ class RefusalTests(SnapshotCase):
         self.assertIn("symlink", self.run_tool("save", "a.py", ok=False))
         self.assertIn("symlink", self.run_tool("save", "link/a.py", ok=False))
 
+    def test_hard_linked_file(self) -> None:
+        # Restoring one name would leave the swarm's edit in the other.
+        path = self.write("a.py", b"mine\n")
+        os.link(path, self.root / "twin.py")
+        self.assertIn("hard link", self.run_tool("save", "a.py", ok=False))
+
     @unittest.skipIf(os.name == "nt", "symlinks need privileges")
     def test_folder_swapped_for_symlink_before_restore(self) -> None:
         self.write("pkg/a.py", b"mine\n")

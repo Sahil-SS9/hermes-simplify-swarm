@@ -61,6 +61,8 @@ def check_path(root: Path, rel: str) -> Path:
             raise Refused(f"{rel}: symlink, not supported")
     if current.exists() and not current.is_file():
         raise Refused(f"{rel}: not a regular file")
+    if current.exists() and current.stat().st_nlink > 1:
+        raise Refused(f"{rel}: has a second hard link, not supported")
     return current
 
 
