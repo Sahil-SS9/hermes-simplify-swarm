@@ -105,10 +105,10 @@ def after(state: Path, command: list[str]) -> int:
         print(f"FAIL: no record from `before` in {state}")
         return 1
     code, count = run(command)
-    passed = code == 0 and (expected is None or count is None or count >= expected)
-    # Remembered so that a finding is only marked fixed after a passing check.
-    state.write_text(json.dumps({"count": expected, "after": "pass" if passed else "fail"}),
-                     encoding="utf-8")
+    proven = code == 0 and expected is not None and count is not None and count > 0
+    # Remembered so that a finding is only marked fixed after a proven pass.
+    result = "fail" if code or (proven and count < expected) else "pass" if proven else "unproven"
+    state.write_text(json.dumps({"count": expected, "after": result}), encoding="utf-8")
     if code != 0:
         print(f"FAIL: the tests fail (exit {code})")
         return 1

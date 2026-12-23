@@ -185,6 +185,17 @@ class StatusTests(FindingsCase):
         self.gate("after", 1)
         self.assert_refused(self.fixed(), "test check")
 
+    def test_fixed_is_refused_when_no_tests_are_known_to_have_run(self) -> None:
+        for output in ("Ran 0 tests in 0.0s", "all good"):
+            with self.subTest(output=output):
+                self.code.write_text("import os\nx = 1\n")
+                for step in ("before", "after"):
+                    if step == "after":
+                        self.code.write_text("x = 1\n")
+                    self.script("testgate.py", step, "--state", "tests.json", "--",
+                                sys.executable, "-c", f"print({output!r})")
+                self.assert_refused(self.fixed(), "test check")
+
     def test_fixed_is_refused_if_the_file_changed_after_the_check(self) -> None:
         self.gate("before")
         self.code.write_text("x = 1\n")
