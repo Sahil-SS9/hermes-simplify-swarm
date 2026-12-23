@@ -425,9 +425,8 @@ simplify:
 
 ## Common Pitfalls
 
-1. **Editing during analysis phase.** Agents must be read-only. They return JSON
-   findings — the orchestrator applies changes. An agent that edits files directly
-   can conflict with other agents.
+1. **Editing during analysis phase.** Agents must be read-only: they return JSON and
+   the orchestrator applies changes. An agent that edits files can conflict with others.
 
 2. **Over-trusting dead code tools.** `knip` and `ts-prune` flag exports that ARE
    used dynamically (string-based imports, reflection). Always grep for the symbol
