@@ -50,6 +50,10 @@ PROMISES = {
 }
 
 
+# Rules that were replaced. None may creep back in.
+REPLACED = {"SKILL.md": ["top of SAFE tier", "promote it to the top"]}
+
+
 def flat(text: str) -> str:
     """Line wrapping does not matter; wording does."""
     return " ".join(text.split())
@@ -62,6 +66,13 @@ class PromiseTests(unittest.TestCase):
             for sentence in sentences:
                 with self.subTest(file=name, sentence=sentence):
                     self.assertIn(flat(sentence), text)
+
+    def test_replaced_rules_are_gone(self) -> None:
+        for name, phrases in REPLACED.items():
+            text = flat((ROOT / name).read_text(encoding="utf-8"))
+            for phrase in phrases:
+                with self.subTest(file=name, phrase=phrase):
+                    self.assertNotIn(phrase, text)
 
 
 if __name__ == "__main__":

@@ -492,7 +492,7 @@ simplify:
 - [ ] Approval gate honoured — no edits before the user replied (unless auto_apply/pre-authorised)
 - [ ] Each agent returned structured JSON (not free text)
 - [ ] Consolidation merged + de-duplicated correctly
-- [ ] Multi-agent consensus items elevated to top of SAFE tier
+- [ ] Findings several agents raised listed first in their tier, never moved to a safer one
 - [ ] Changes applied in SAFE → CAREFUL → RISKY order
 - [ ] Tests pass after each tier
 - [ ] No public API contracts broken
