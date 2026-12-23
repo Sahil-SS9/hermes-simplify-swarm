@@ -210,7 +210,17 @@ change allows. Without Python, apply the same rules by hand.
 4. **Resolve conflicts** by taking the more careful view. Public contracts are never renamed.
 5. **Drop no-ops:** a change that improves nothing concrete.
 
-### Step 3b — Check Every Finding
+### Verification Pass (verify-before-apply)
+
+Before presenting, re-read every finding with `confidence: "high"` or `override_risk:
+"RISKY"` against the tree (grep the cited `file:line`, read both the throw site and the
+catch site). Drop or downgrade what does not survive, and report how many you did.
+
+### Step 3b — Check Every Finding (optional)
+
+Checking is off by default. Do it when the user asks ("simplify and check") or the config
+has `check: true`; it then replaces the verification pass. It costs more model calls and
+has not been shown to improve accuracy.
 
 A second set of agents tries to disprove the findings. Write the claims, without the
 finders' confidence, reasoning or agreement:
@@ -246,7 +256,7 @@ Runs only after the approval gate clears. Apply changes in risk-tier order,
 narrating per tier. After each tier: run tests. If tests fail, undo that tier's
 changes and escalate.
 
-**Apply confirmed findings.** A `not_checked` finding is applied only if the user picks
+**With checking on, apply confirmed findings.** A `not_checked` finding is applied only if the user picks
 it by name. Refuted findings are never applied.
 
 **Keep it small.** Make the smallest change that fixes each finding. Do not rewrite or
@@ -370,6 +380,7 @@ Optional `.simplify-swarm.yaml` in project root:
 simplify:
   enabled: true
   mode: standard             # standard | deep
+  check: false               # true: a second agent tries to disprove each finding
   auto_apply: false          # Skip approval for SAFE+CAREFUL tiers
   scope: modified            # modified | staged | all | <glob>
   skip_patterns:

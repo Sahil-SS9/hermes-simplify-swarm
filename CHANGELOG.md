@@ -9,8 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - An opt-in report on duplicate or pointless tests. It never changes a test.
 - An optional deep mode with six narrower finders. Standard mode stays the default.
-- A second set of agents tries to disprove every finding before you see it. Refuted
-  findings are listed, and unchecked ones are never applied automatically.
+- Optional checking (off by default): a second agent tries to disprove each finding.
+  Refuted findings are listed, and unchecked ones are not applied automatically.
 
 ### Changed
 - The scorer counts a finding only if the file and line match, not just the category.

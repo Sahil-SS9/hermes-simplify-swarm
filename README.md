@@ -168,6 +168,10 @@ the skill saves copies by hand instead.
 "simplify deep"
 ```
 
+**Checking** (`simplify and check`, or `check: true`) is off by default. A second agent tries
+to disprove each finding. It costs more model calls and has not been shown to improve
+accuracy.
+
 **Deep mode** (`simplify deep`, or `mode: deep` in the config) splits the same categories
 across six narrower finders. It makes more model calls. In one small test it found 20% more
 real issues (see [BENCHMARK.md](BENCHMARK.md#standard-against-deep-mode)). Standard mode is the default.

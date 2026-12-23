@@ -154,3 +154,10 @@ looked at. Agents share habits, so they can be wrong together.
 Undo, the before-and-after test check, merging, risk floors, status changes and the size
 report are scripts. A rule a model can talk itself out of is not a safeguard. Every
 script has a manual fallback described in the instructions.
+
+## ADR-013: Checking and deep mode are options
+
+Both are off by default. In one run on six samples the judge marked no finding false, so
+whether checking removes false findings was not measured; it did throw out some findings
+with unsafe fixes. Deep mode found more real issues in the same run, at more model calls.
+The numbers are in `BENCHMARK.md`.

@@ -21,7 +21,9 @@ One plan, in tier order. Show what was checked, what was thrown out and why.
 - path/to/file.ts:7 — "Unused export": imported by name in scripts/build.js
 ```
 
-Mark each finding `confirmed` or `not checked`. A `not checked` finding is never applied
+With checking off, leave out the confirmed marks and the Refuted section.
+
+With checking on, mark each finding `confirmed` or `not checked`. A `not checked` finding is never applied
 automatically.
 
 ## Correction rate
