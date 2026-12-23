@@ -21,6 +21,20 @@ class FixtureTests(unittest.TestCase):
                 with self.subTest(fixture=path.name):
                     self.assertIsNone(ANSWERS.search(path.read_text(encoding="utf-8")))
 
+    def test_every_language_has_a_clean_file(self) -> None:
+        manifest = json.loads((EVALS / "manifest.json").read_text(encoding="utf-8"))
+        for language in (name for name in manifest if name != "negative"):
+            with self.subTest(language=language):
+                paths = manifest["negative"].get(language)
+                self.assertTrue(paths)
+                for rel in paths:
+                    self.assertTrue((EVALS / rel).is_file(), rel)
+
+    def test_multi_file_case_uses_its_export_elsewhere(self) -> None:
+        folder = EVALS / "fixtures/typescript/multi"
+        self.assertIn("export function formatPrice", (folder / "prices.ts").read_text(encoding="utf-8"))
+        self.assertIn('import { formatPrice } from "./prices"', (folder / "checkout.ts").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

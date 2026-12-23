@@ -60,7 +60,9 @@
     ]
   },
   "negative": {
-    "typescript": ["fixtures/typescript/clean.ts", "fixtures/typescript/red-herring.ts"],
-    "python": ["fixtures/python/clean.py"]
+    "typescript": ["fixtures/typescript/clean.ts", "fixtures/typescript/red-herring.ts", "fixtures/typescript/multi/prices.ts", "fixtures/typescript/multi/checkout.ts"],
+    "python": ["fixtures/python/clean.py"],
+    "go": ["fixtures/go/clean.go"],
+    "rust": ["fixtures/rust/clean.rs"]
   }
 }
