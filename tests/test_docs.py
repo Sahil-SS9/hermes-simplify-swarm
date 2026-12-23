@@ -40,11 +40,11 @@ PROMISES = {
     ],
     "README.md": [
         "**Do not save files while the swarm is editing or undoing.**",
-        "Without Python the agent undoes by hand, and the gap can be several seconds.",
+        "a save made then is normally kept in a side folder",
     ],
     "SECURITY.md": [
         "an edit saved while the swarm is still editing is undone",
-        "can be several seconds when the undo is done by hand",
+        "An undo by hand takes seconds",
     ],
 }
 

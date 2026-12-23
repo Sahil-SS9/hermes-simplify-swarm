@@ -106,7 +106,8 @@ is still editing is undone along with its own if a check then fails. A copy is k
 you have to fetch it from the snapshot folder. During an undo, a save that lands between
 the last check of a file and its replacement is lost, with no copy kept. With the undo
 tool that gap is usually under a millisecond, longer on a busy machine. Without Python the
-agent undoes by hand, and the gap can be several seconds.
+agent undoes by hand over several seconds: a save made then is normally kept in a side
+folder, but you have to fetch it from there.
 
 ## What the scripts do
 
