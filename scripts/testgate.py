@@ -10,7 +10,7 @@ green by deleting or skipping one. Put FILE outside the project.
 
 A single quoted COMMAND is run by the shell, and may not pipe or chain the tests in
 a way that loses their exit code (`|`, `||`, `;`, `&`). Counts are read from unittest,
-pytest, Jest, Vitest, node:test, `go test -v` and Cargo output.
+pytest, Jest, Vitest, node:test, Bun, `go test -v` and Cargo output.
 
 Stdlib-only. Exit 0 passed, 1 failed or refused, 3 passed but unproven because
 the number of tests could not be read or was zero.
@@ -30,7 +30,10 @@ from pathlib import Path
 def count_tests(output: str) -> int | None:
     """How many tests actually ran, or None if the output does not say."""
     output = re.sub(r"\x1b\[[0-9;]*m", "", output)
-    ran = re.findall(r"^Ran (\d+) tests?\b", output, re.M)
+    bun = re.findall(r"^\s*(\d+) (?:pass|fail)$", output, re.M)
+    if bun:  # its "Ran N tests across" line also counts the skipped ones
+        return sum(map(int, bun))
+    ran = re.findall(r"^Ran (\d+) tests?(?: in [\d.]+s)?\s*$", output, re.M)
     if ran:  # unittest
         skipped = sum(map(int, re.findall(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", output, re.M)))
         return sum(map(int, ran)) - skipped

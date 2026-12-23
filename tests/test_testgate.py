@@ -117,6 +117,11 @@ class GateTests(unittest.TestCase):
         ok = "test_login_failed_twice ... ok\n2 failed logins recorded\nRan 3 tests in 0.1s\n\nOK"
         self.assert_code(self.gate("before", ok), 0, "3 tests ran")
 
+    def test_bun_skips_are_not_counted(self) -> None:
+        skipped = "bun test v1.4\n 0 pass\n 3 skip\n 0 fail\nRan 3 tests across 1 file. [8ms]"
+        self.assert_code(self.gate("before", " 3 pass\n 0 fail\nRan 3 tests across 1 file."), 0, "3 tests ran")
+        self.assert_code(self.gate("after", skipped), 3, "UNPROVEN")
+
     def test_reads_each_runner(self) -> None:
         outputs = {
             "pytest": ("===== 3 passed, 2 skipped in 0.10s =====", 3),
