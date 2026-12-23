@@ -45,6 +45,12 @@ Design rationale is recorded in [`references/decisions.md`](references/decisions
 - "simplify focus on performance" → Correctness only
 - "simplify focus on hygiene,clarity" → Hygiene + Clarity (skip Correctness)
 
+**Modes.** Standard mode is the default: the three agents. Deep mode ("simplify deep", or
+`mode: deep` in the config) uses the six narrower finders in
+[`references/deep-mode.md`](references/deep-mode.md): more model calls, not yet shown to
+find more. With a focus or in deep mode, pass `--expect` the names you dispatched to the
+merge step.
+
 **Dry run:** "simplify but don't change anything" / "just report" → run all three,
 present findings, apply nothing.
 
@@ -361,6 +367,7 @@ Optional `.simplify-swarm.yaml` in project root:
 ```yaml
 simplify:
   enabled: true
+  mode: standard             # standard | deep
   auto_apply: false          # Skip approval for SAFE+CAREFUL tiers
   scope: modified            # modified | staged | all | <glob>
   skip_patterns:

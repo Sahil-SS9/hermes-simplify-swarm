@@ -165,7 +165,12 @@ the skill saves copies by hand instead.
 /cleanup
 "deslop this module"
 "/simplify focus on correctness"
+"simplify deep"
 ```
+
+**Deep mode** (`simplify deep`, or `mode: deep` in the config) splits the same categories
+across six narrower finders. It makes more model calls, and we have not yet shown that it
+finds more. Standard mode is the default.
 
 The skill auto-detects scope via `git diff`. Focus modifiers narrow the swarm to
 one or two agents (`focus on safety`, `focus on readability`, `focus on

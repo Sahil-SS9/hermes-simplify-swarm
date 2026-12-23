@@ -26,6 +26,8 @@ PROMISES = {
         "Never reset files with git.",
         "Never pipe or chain the test command",
         "Agreement raises priority, never safety.",
+        "Standard mode is the default",
+        "pass `--expect` the names you dispatched",
         "findings.py claims merged.json",
         "one fresh worker per batch",
         "never confirmed",
