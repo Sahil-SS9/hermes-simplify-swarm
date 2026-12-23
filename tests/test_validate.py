@@ -71,10 +71,10 @@ class ValidateTests(RepoCopyTestCase):
                     path.write_text(original, encoding="utf-8")
 
     def test_very_long_lines_are_checked_quickly(self) -> None:
-        self.append("references/corrections.md", "\n" + "git checkout x " * 700 + "\n")
+        self.append("references/corrections.md", "\n" + "git checkout x " * 20000 + "\n")
         started = time.monotonic()
         run_script(self.repo, "validate.py")
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertLess(time.monotonic() - started, 10)
 
     def test_harmless_git_commands_are_allowed(self) -> None:
         self.append("SKILL.md", "\n`git checkout main`, `git switch main`, `git diff --cached`, `git blame`\n")
