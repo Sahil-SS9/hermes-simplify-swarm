@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The scorer counts a finding only if the file and line match, not just the category.
+- The eval files no longer contain hints, and every language has a clean file.
+
 ## [2.1.0] - 2026-12-23
 
 Results you can check: tests must pass before and after, findings are tracked until

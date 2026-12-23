@@ -2,61 +2,61 @@
   "typescript": {
     "fixture": "fixtures/typescript/messy.ts",
     "issues": [
-      { "id": "ts-1",  "category": "dead_code", "subcategory": "unused_import", "description": "Unused import `debounce` from lodash" },
-      { "id": "ts-2",  "category": "ai_slop", "subcategory": "any_cast", "description": "`const data: any` bypasses the type system" },
-      { "id": "ts-3",  "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out caching block" },
-      { "id": "ts-4",  "category": "n_plus_one", "subcategory": "query_in_loop", "description": "fetchPosts called inside a for loop" },
-      { "id": "ts-5",  "category": "ai_slop", "subcategory": "defensive_check", "description": "Redundant undefined/null/'' guard on name" },
-      { "id": "ts-6",  "category": "structure", "subcategory": "nested_ternary", "description": "Nested ternary for isActive" },
-      { "id": "ts-7",  "category": "memory_leak", "subcategory": "event_listener", "description": "addEventListener without removeEventListener" },
-      { "id": "ts-8",  "category": "silent_failure", "subcategory": "empty_catch", "description": "Empty catch block swallows errors" },
-      { "id": "ts-9",  "category": "redundant_abstraction", "subcategory": "pass_through", "description": "getUser is a pass-through wrapper" },
-      { "id": "ts-10", "category": "structure", "subcategory": "magic_number", "description": "Magic number 1.15" },
-      { "id": "ts-11", "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `temp`" },
-      { "id": "ts-12", "category": "ai_slop", "subcategory": "extra_comment", "description": "Comment restates the code it annotates" },
-      { "id": "ts-13", "category": "performance", "subcategory": "redundant_computation", "description": "posts.filter() recomputed inside a for loop (O(n\u00b2))" }
+      { "id": "ts-1", "lines": [[1, 1]],  "category": "dead_code", "subcategory": "unused_import", "description": "Unused import `debounce` from lodash" },
+      { "id": "ts-2", "lines": [[7, 7]],  "category": "ai_slop", "subcategory": "any_cast", "description": "`const data: any` bypasses the type system" },
+      { "id": "ts-3", "lines": [[9, 12]],  "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out caching block" },
+      { "id": "ts-4", "lines": [[15, 17]],  "category": "n_plus_one", "subcategory": "query_in_loop", "description": "fetchPosts called inside a for loop" },
+      { "id": "ts-5", "lines": [[20, 22]],  "category": "ai_slop", "subcategory": "defensive_check", "description": "Redundant undefined/null/'' guard on name" },
+      { "id": "ts-6", "lines": [[24, 24]],  "category": "structure", "subcategory": "nested_ternary", "description": "Nested ternary for isActive" },
+      { "id": "ts-7", "lines": [[26, 28]],  "category": "memory_leak", "subcategory": "event_listener", "description": "addEventListener without removeEventListener" },
+      { "id": "ts-8", "lines": [[32, 33]],  "category": "silent_failure", "subcategory": "empty_catch", "description": "Empty catch block swallows errors" },
+      { "id": "ts-9", "lines": [[39, 40]],  "category": "redundant_abstraction", "subcategory": "pass_through", "description": "getUser is a pass-through wrapper" },
+      { "id": "ts-10", "lines": [[48, 48]], "category": "structure", "subcategory": "magic_number", "description": "Magic number 1.15" },
+      { "id": "ts-11", "lines": [[7, 7], [44, 44]], "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `temp`" },
+      { "id": "ts-12", "lines": [[6, 6]], "category": "ai_slop", "subcategory": "extra_comment", "description": "Comment restates the code it annotates" },
+      { "id": "ts-13", "lines": [[46, 46]], "category": "performance", "subcategory": "redundant_computation", "description": "posts.filter() recomputed inside a for loop (O(n\u00b2))" }
     ]
   },
   "python": {
     "fixture": "fixtures/python/messy.py",
     "issues": [
-      { "id": "py-1",  "category": "dead_code", "subcategory": "unused_import", "description": "Unused imports `os`, `requests`" },
-      { "id": "py-2",  "category": "redundant_abstraction", "subcategory": "pass_through", "description": "get_user is a pass-through wrapper" },
-      { "id": "py-3",  "category": "n_plus_one", "subcategory": "query_in_loop", "description": "Post.objects.filter inside a for loop" },
-      { "id": "py-4",  "category": "structure", "subcategory": "nested_ternary", "description": "Nested ternary in process()" },
-      { "id": "py-5",  "category": "silent_failure", "subcategory": "bare_except", "description": "Bare `except: pass` swallows all errors" },
-      { "id": "py-6",  "category": "memory_leak", "subcategory": "unclosed_resource", "description": "open() without a context manager" },
-      { "id": "py-7",  "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out legacy_path()" },
-      { "id": "py-8",  "category": "structure", "subcategory": "magic_number", "description": "Magic number 1.15" },
-      { "id": "py-9",  "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `result`, `value`" },
-      { "id": "py-10", "category": "ai_slop", "subcategory": "extra_comment", "description": "Comment restates the code it annotates" }
+      { "id": "py-1", "lines": [[1, 3]],  "category": "dead_code", "subcategory": "unused_import", "description": "Unused imports `os`, `requests`" },
+      { "id": "py-2", "lines": [[12, 13]],  "category": "redundant_abstraction", "subcategory": "pass_through", "description": "get_user is a pass-through wrapper" },
+      { "id": "py-3", "lines": [[18, 19]],  "category": "n_plus_one", "subcategory": "query_in_loop", "description": "Post.objects.filter inside a for loop" },
+      { "id": "py-4", "lines": [[26, 26]],  "category": "structure", "subcategory": "nested_ternary", "description": "Nested ternary in process()" },
+      { "id": "py-5", "lines": [[29, 30]],  "category": "silent_failure", "subcategory": "bare_except", "description": "Bare `except: pass` swallows all errors" },
+      { "id": "py-6", "lines": [[34, 34]],  "category": "memory_leak", "subcategory": "unclosed_resource", "description": "open() without a context manager" },
+      { "id": "py-7", "lines": [[38, 39]],  "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out legacy_path()" },
+      { "id": "py-8", "lines": [[28, 28]],  "category": "structure", "subcategory": "magic_number", "description": "Magic number 1.15" },
+      { "id": "py-9", "lines": [[25, 26]],  "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `result`, `value`" },
+      { "id": "py-10", "lines": [[7, 7]], "category": "ai_slop", "subcategory": "extra_comment", "description": "Comment restates the code it annotates" }
     ]
   },
   "go": {
     "fixture": "fixtures/go/messy.go",
     "issues": [
-      { "id": "go-1", "category": "n_plus_one", "subcategory": "query_in_loop", "description": "db.QueryRow inside a for loop" },
-      { "id": "go-2", "category": "silent_failure", "subcategory": "ignored_error", "description": "`_ = err` and `resp, _ := http.Get` ignore errors" },
-      { "id": "go-3", "category": "memory_leak", "subcategory": "unclosed_resource", "description": "http.Get without defer resp.Body.Close()" },
-      { "id": "go-4", "category": "memory_leak", "subcategory": "goroutine_leak", "description": "goroutine blocked on select{} with no case" },
-      { "id": "go-5", "category": "structure", "subcategory": "deep_nesting", "description": "normalize() nests 3+ if levels" },
-      { "id": "go-6", "category": "structure", "subcategory": "magic_number", "description": "Magic numbers 10, 100, 2" },
-      { "id": "go-7", "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `tmp`, `v`, `body`" },
-      { "id": "go-8", "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out oldPath()" }
+      { "id": "go-1", "lines": [[11, 13]], "category": "n_plus_one", "subcategory": "query_in_loop", "description": "db.QueryRow inside a for loop" },
+      { "id": "go-2", "lines": [[14, 14], [21, 21]], "category": "silent_failure", "subcategory": "ignored_error", "description": "`_ = err` and `resp, _ := http.Get` ignore errors" },
+      { "id": "go-3", "lines": [[21, 21]], "category": "memory_leak", "subcategory": "unclosed_resource", "description": "http.Get without defer resp.Body.Close()" },
+      { "id": "go-4", "lines": [[29, 31]], "category": "memory_leak", "subcategory": "goroutine_leak", "description": "goroutine blocked on select{} with no case" },
+      { "id": "go-5", "lines": [[39, 41]], "category": "structure", "subcategory": "deep_nesting", "description": "normalize() nests 3+ if levels" },
+      { "id": "go-6", "lines": [[40, 42]], "category": "structure", "subcategory": "magic_number", "description": "Magic numbers 10, 100, 2" },
+      { "id": "go-7", "lines": [[23, 23], [36, 37]], "category": "naming", "subcategory": "generic_name", "description": "Generic names `data`, `tmp`, `v`, `body`" },
+      { "id": "go-8", "lines": [[50, 52]], "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out oldPath()" }
     ]
   },
   "rust": {
     "fixture": "fixtures/rust/messy.rs",
     "issues": [
-      { "id": "rs-1", "category": "dead_code", "subcategory": "unused_function", "description": "#[allow(dead_code)] unused_helper" },
-      { "id": "rs-2", "category": "n_plus_one", "subcategory": "query_in_loop", "description": "query_one inside a for loop" },
-      { "id": "rs-3", "category": "silent_failure", "subcategory": "unwrap", "description": ".unwrap() in get_user production path" },
-      { "id": "rs-4", "category": "silent_failure", "subcategory": "ignored_error", "description": "let _ = read_to_string ignores the Result" },
-      { "id": "rs-5", "category": "ai_slop", "subcategory": "needless_clone", "description": "Needless .clone() on an i32" },
-      { "id": "rs-6", "category": "structure", "subcategory": "magic_number", "description": "Magic number 15" },
-      { "id": "rs-7", "category": "structure", "subcategory": "match_single_arm", "description": "match with one arm + catch-all (use if let)" },
-      { "id": "rs-8", "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out unsafe transmute" },
-      { "id": "rs-9", "category": "concurrency", "subcategory": "lock_held_during_blocking", "description": "Mutex guard held across a blocking sleep" }
+      { "id": "rs-1", "lines": [[4, 5]], "category": "dead_code", "subcategory": "unused_function", "description": "#[allow(dead_code)] unused_helper" },
+      { "id": "rs-2", "lines": [[11, 12]], "category": "n_plus_one", "subcategory": "query_in_loop", "description": "query_one inside a for loop" },
+      { "id": "rs-3", "lines": [[19, 19]], "category": "silent_failure", "subcategory": "unwrap", "description": ".unwrap() in get_user production path" },
+      { "id": "rs-4", "lines": [[23, 23]], "category": "silent_failure", "subcategory": "ignored_error", "description": "let _ = read_to_string ignores the Result" },
+      { "id": "rs-5", "lines": [[28, 28]], "category": "ai_slop", "subcategory": "needless_clone", "description": "Needless .clone() on an i32" },
+      { "id": "rs-6", "lines": [[29, 29]], "category": "structure", "subcategory": "magic_number", "description": "Magic number 15" },
+      { "id": "rs-7", "lines": [[33, 35]], "category": "structure", "subcategory": "match_single_arm", "description": "match with one arm + catch-all (use if let)" },
+      { "id": "rs-8", "lines": [[39, 39]], "category": "dead_code", "subcategory": "commented_code", "description": "Commented-out unsafe transmute" },
+      { "id": "rs-9", "lines": [[42, 43]], "category": "concurrency", "subcategory": "lock_held_during_blocking", "description": "Mutex guard held across a blocking sleep" }
     ]
   },
   "negative": {

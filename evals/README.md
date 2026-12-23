@@ -36,6 +36,10 @@ models on purpose). They are inputs for analysis, not execution.
 
 ## Scoring
 
+Each seeded issue has a file and line range. A finding counts only if the language,
+category, subcategory, file and line (within two) match. Before scoring a real swarm
+run, copy the fixtures under neutral names: `messy` and `clean` give the answer away.
+
 The script exits 1 when the total F1 is below `--min-f1` (default 1.0), so it can
 block a change. Use a lower number to compare real swarm runs.
 

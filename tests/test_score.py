@@ -55,6 +55,32 @@ class ScoreTests(RepoCopyTestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertLess(float(self.total_row(result.stdout)[-3]), 1.0)
 
+    def test_right_category_in_the_wrong_place(self) -> None:
+        sample = self.sample()
+        moved = dict(sample[0], line=sample[0]["line"] + 30)
+        result = self.score([moved] + sample[1:])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        recall, precision = float(self.total_row(result.stdout)[-2]), float(self.total_row(result.stdout)[-3])
+        self.assertLess(recall, 1.0)
+        self.assertLess(precision, 1.0)
+
+    def test_right_place_in_the_wrong_file(self) -> None:
+        sample = self.sample()
+        elsewhere = dict(sample[0], file="other/thing.ts")
+        self.assertEqual(self.score([elsewhere] + sample[1:]).returncode, 1)
+
+    def test_issue_in_two_places_does_not_cover_the_gap(self) -> None:
+        sample = self.sample()
+        names = {"language": "typescript", "category": "naming", "subcategory": "generic_name",
+                 "file": "fixtures/typescript/messy.ts"}
+        others = [f for f in sample if (f["language"], f["subcategory"]) != ("typescript", "generic_name")]
+        self.assertEqual(self.score(others + [dict(names, line=43)]).returncode, 0)
+        self.assertEqual(self.score(others + [dict(names, line=25)]).returncode, 1)
+
+    def test_same_issue_reported_twice_is_not_an_error(self) -> None:
+        sample = self.sample()
+        self.assertEqual(self.score(sample + [sample[0]]).returncode, 0)
+
     def test_empty_report_fails(self) -> None:
         self.assertEqual(self.score([]).returncode, 1)
 
