@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from helpers import child_env
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
@@ -16,7 +17,7 @@ class MeasureTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        self.env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.root.parent))
+        self.env = child_env(GIT_CEILING_DIRECTORIES=str(self.root.parent))
 
     def tool(self, script: str, *args: str) -> str:
         done = subprocess.run([sys.executable, str(SCRIPTS / script), *args], cwd=self.root,

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from helpers import child_env
+
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
 
@@ -200,7 +202,7 @@ class StatusTests(FindingsCase):
         self.sid = self.script("snapshot.py", "save", "a.py").stdout.strip()
 
     def script(self, name: str, *args: str):
-        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.dir.parent))
+        env = child_env(GIT_CEILING_DIRECTORIES=str(self.dir.parent))
         return subprocess.run([sys.executable, str(SCRIPTS / name), *args], cwd=self.dir,
                               env=env, capture_output=True, text=True)
 
@@ -209,7 +211,7 @@ class StatusTests(FindingsCase):
                     f"print('Ran 1 test'); raise SystemExit({exit_code})")
 
     def set(self, status: str, *args: str, ident: str = "h"):
-        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.dir.parent))
+        env = child_env(GIT_CEILING_DIRECTORIES=str(self.dir.parent))
         return subprocess.run([sys.executable, str(SCRIPTS / "findings.py"), "set", "merged.json",
                                ident, status, *args], cwd=self.dir, env=env,
                               capture_output=True, text=True)

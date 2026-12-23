@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 import sys
@@ -10,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helpers import ROOT, RepoCopyTestCase
+from helpers import ROOT, RepoCopyTestCase, child_env
 
 
 def read(rel: str) -> str:
@@ -43,7 +42,7 @@ class ReleaseTests(RepoCopyTestCase):
             saved = subprocess.run([sys.executable, str(skill / "scripts/snapshot.py"), "save", "a.py"],
                                    cwd=project, capture_output=True, text=True,
                                    # The temp folder may sit inside someone's repository.
-                                   env=dict(os.environ, GIT_CEILING_DIRECTORIES=tmp))
+                                   env=child_env(GIT_CEILING_DIRECTORIES=tmp))
             self.assertEqual(saved.returncode, 0, saved.stderr)
 
     @unittest.skipIf(sys.platform == "win32", "POSIX shell commands")
