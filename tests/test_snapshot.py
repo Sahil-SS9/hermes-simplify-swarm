@@ -10,9 +10,11 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+from helpers import child_env
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "snapshot.py"
 GIT_ENV = {
-    **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+    **child_env(),
     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,

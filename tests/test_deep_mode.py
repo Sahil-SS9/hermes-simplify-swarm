@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import re
 import unittest
 
-from helpers import ROOT, RepoCopyTestCase, run_script
+from helpers import RepoCopyTestCase, run_script
 
 
 class DeepModeTests(RepoCopyTestCase):

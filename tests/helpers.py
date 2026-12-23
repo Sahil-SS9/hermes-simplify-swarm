@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 IGNORED = shutil.ignore_patterns(".git", "__pycache__", ".venv")
+# All a child process needs. The rest of the environment, keys included, stays here.
+KEEP = ("PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP")
+
+
+def child_env(**extra: str) -> dict[str, str]:
+    kept = {name: value for name in KEEP if (value := os.environ.get(name)) is not None}
+    return {**kept, **extra}
 
 
 def run_script(root: Path, name: str, *args: str) -> subprocess.CompletedProcess:
