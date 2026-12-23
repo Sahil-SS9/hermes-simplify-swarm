@@ -49,8 +49,8 @@ Design rationale is recorded in [`references/decisions.md`](references/decisions
 
 **Modes.** Standard mode is the default: the three agents. Deep mode ("simplify deep", or
 `mode: deep` in the config) uses the six narrower finders in
-[`references/deep-mode.md`](references/deep-mode.md): more model calls, not yet shown to
-find more. With a focus or in deep mode, pass `--expect` the names you dispatched to the
+[`references/deep-mode.md`](references/deep-mode.md): more model calls; it found more in one
+small test (see BENCHMARK.md). With a focus or in deep mode, pass `--expect` the names you dispatched to the
 merge step.
 
 **Dry run:** "simplify but don't change anything" / "just report" → run all three,

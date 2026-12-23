@@ -169,8 +169,8 @@ the skill saves copies by hand instead.
 ```
 
 **Deep mode** (`simplify deep`, or `mode: deep` in the config) splits the same categories
-across six narrower finders. It makes more model calls, and we have not yet shown that it
-finds more. Standard mode is the default.
+across six narrower finders. It makes more model calls. In one small test it found 20% more
+real issues (see [BENCHMARK.md](BENCHMARK.md#standard-against-deep-mode)). Standard mode is the default.
 
 The skill auto-detects scope via `git diff`. Focus modifiers narrow the swarm to
 one or two agents (`focus on safety`, `focus on readability`, `focus on

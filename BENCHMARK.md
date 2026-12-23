@@ -136,3 +136,23 @@ skill evolution fails; this repo is structured against each:
 3. **Trigger blindness** — an agent not recognizing when the skill applies. The
    description carries the trigger in its first line, and the `When to Use`
    section lists concrete trigger phrases and skip conditions.
+
+## Standard against deep mode
+
+One run on six code samples (the four eval languages under neutral file names, plus one
+commit each from two public projects). Claude Sonnet 5.6 found and checked, Claude Opus 5.6
+judged every finding without knowing which setup produced it.
+
+| Setup | Distinct real issues | False findings |
+|---|---|---|
+| Three agents | 92 | 0 |
+| Three agents, then checkers | 91 | 0 |
+| Six narrower finders, then checkers | 109 | 0 |
+
+Read it with care:
+
+- One run each. Differences of a few issues are chance.
+- The judge marked no finding false, so it was probably too lenient, and the test could not
+  measure whether checkers remove false findings.
+- The checkers threw out 6 findings and left 31 of 387 as not checked.
+- Four of the six samples are our own seeded files.
