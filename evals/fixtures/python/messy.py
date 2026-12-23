@@ -35,6 +35,5 @@ def read_config():
     return json.load(f)
 
 
-# old code, keep for reference
 # def legacy_path():
 #     return os.path.join("/tmp", "legacy")

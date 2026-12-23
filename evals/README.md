@@ -75,3 +75,9 @@ A result is informative, not pass/fail: precision below ~0.7 signals false
 positives (see `references/swarm-triage-pitfalls.md`); recall below ~0.7 signals
 a missing detection signature (see `CONTRIBUTING.md` → "Adding detection
 patterns").
+
+## Why the red-herring guards are load-bearing
+
+The fixtures carry no explanation, so an agent cannot read the answer. In
+`red-herring.ts`, `raw` is `unknown` from an untrusted boundary, so the type check is
+needed; `user` can be `undefined` when there is no session, so that guard is too.
