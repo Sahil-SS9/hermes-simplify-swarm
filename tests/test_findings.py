@@ -120,6 +120,13 @@ class NotCheckedTests(FindingsCase):
         self.assertEqual([(n["agent"], n["file"]) for n in merged["not_checked"]], [("correctness", "a.py")])
         self.assert_not_clean()
 
+    def test_a_deep_mode_finder_that_never_reported(self) -> None:
+        names = ["deadcode", "slop", "reuse", "readability", "failures", "performance"]
+        reports = [self.report(n) for n in names[:-1]]
+        merged = self.merge(*reports, "--scope", "a.py", "--expect", *names)
+        self.assertEqual([n["agent"] for n in merged["not_checked"]], ["performance"])
+        self.assert_not_clean()
+
     def test_unsupported_language(self) -> None:
         merged = self.merge(*self.reports(), "--scope", "main.zig")
         self.assertEqual(merged["not_checked"][0]["reason"], "unsupported language")

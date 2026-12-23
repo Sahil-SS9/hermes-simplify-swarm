@@ -75,7 +75,7 @@ def problem(finding: object) -> str | None:
     return None
 
 
-def merge(paths: list[str], scope: list[str]) -> dict:
+def merge(paths: list[str], scope: list[str], expected: list[str] = AGENTS) -> dict:
     kept: dict[tuple, dict] = {}
     rejected, errors, ids = [], [], set()
     total = duplicates = 0
@@ -125,7 +125,7 @@ def merge(paths: list[str], scope: list[str]) -> dict:
         if not file.lower().endswith(LANGUAGES):
             skipped.append({"file": file, "agent": "all", "reason": "unsupported language"})
         skipped += [{"file": file, "agent": agent, "reason": "no report from this agent"}
-                    for agent in AGENTS if agent not in reported]
+                    for agent in expected if agent not in reported]
     return {"findings": findings, "rejected": rejected, "errors": errors, "not_checked": skipped,
             "counts": {"in": total, "kept": len(findings), "duplicates": duplicates,
                        "rejected": len(rejected)}}
@@ -266,6 +266,7 @@ def main() -> int:
     merging = sub.add_parser("merge")
     merging.add_argument("reports", nargs="+")
     merging.add_argument("--out", required=True, type=Path)
+    merging.add_argument("--expect", nargs="+", default=AGENTS, help="agents that should report")
     merging.add_argument("--scope", nargs="*", default=[], help="files meant to be analysed")
     claiming = sub.add_parser("claims")
     claiming.add_argument("merged", type=Path)
@@ -298,7 +299,7 @@ def main() -> int:
             print(f"refused: {exc}", file=sys.stderr)
             return 1
         return 0
-    result = merge(args.reports, args.scope)
+    result = merge(args.reports, args.scope, args.expect)
     args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     show(result)
     return 2 if result["errors"] else 0
