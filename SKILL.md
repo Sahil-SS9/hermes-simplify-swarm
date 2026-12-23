@@ -1,7 +1,7 @@
 ---
 name: simplify-swarm
 description: Use after writing or modifying code to simplify it with three parallel read-only agents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
-version: 2.1.0
+version: 2.1.1
 author: Sahil Saghir (Sahil-SS9)
 license: MIT
 ---
@@ -105,8 +105,8 @@ Each agent is read-only and returns JSON in the [shared format](references/findi
 
 ## Supported Languages
 
-Per-language detector catalogues live in `references/language-packs/`. Load the
-pack for the language(s) in the diff alongside the agent prompts at dispatch time.
+Each language has its own detector catalogue, listed below. Load the pack for the
+language(s) in the diff alongside the agent prompts at dispatch time.
 
 | Language | Pack | Coverage |
 |----------|------|----------|
@@ -158,8 +158,8 @@ READ-ONLY — they analyze and report, they do NOT edit.
 Use whatever parallel-worker mechanism your harness provides. For each of the
 three agents:
 
-1. Inject `references/<x>-agent.md` (the prompt) plus the relevant
-   `references/language-packs/<lang>.md` into that worker's context.
+1. Inject the agent's instruction file (the prompt) plus the relevant language
+   pack into that worker's context.
 2. Restrict the worker to read-only tools where your harness allows tool
    restriction.
 3. Collect the worker's structured JSON report.

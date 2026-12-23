@@ -6,6 +6,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-23
+
+### Fixed
+- Installing through the Hermes Skills Hub failed with "files no longer exist
+  upstream". The instructions named a folder, which the installer refuses.
+
 ## [2.1.0] - 2026-12-23
 
 Results you can check: tests must pass before and after, findings are tracked until

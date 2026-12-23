@@ -1,7 +1,7 @@
 # Simplify Swarm — Multi-Agent Code Simplification
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.1-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/Sahil-SS9/hermes-simplify-swarm/actions/workflows/validate.yml/badge.svg)](https://github.com/Sahil-SS9/hermes-simplify-swarm/actions/workflows/validate.yml)
 
 Most code simplification tools check for style and lint violations. Simplify
