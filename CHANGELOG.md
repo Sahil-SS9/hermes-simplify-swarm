@@ -6,22 +6,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-23
+
+Results you can check: tests must pass before and after, findings are tracked until
+closed, and unchecked files are listed. Optional deep mode and checking. Update the whole
+folder: there are new scripts.
+
 ### Added
 - An opt-in report on duplicate or pointless tests. It never changes a test.
 - An optional deep mode with six narrower finders. Standard mode stays the default.
 - Optional checking (off by default): a second agent tries to disprove each finding.
   Refuted findings are listed, and unchecked ones are not applied automatically.
-
-### Changed
-- The scorer counts a finding only if the file and line match, not just the category.
-- The eval files no longer contain hints, and every language has a clean file.
-
-## [2.1.0] - 2026-12-23
-
-Results you can check: tests must pass before and after, findings are tracked until
-closed, and unchecked files are listed. Update the whole folder: there are new scripts.
-
-### Added
 - Guidance on checking suggested fixes and background workers, and a Python rule
   for sqlite3 connections.
 - The report lists skipped, unsupported and unreported files, so silence is never
@@ -37,6 +32,8 @@ closed, and unchecked files are listed. Update the whole folder: there are new s
   already fail, and without proof applies only edits you pick by name.
 
 ### Changed
+- The scorer counts a finding only if the file and line match, not just the category.
+- The eval files no longer contain hints, and every language has a clean file.
 - The documentation no longer claims three agents find more than one, or presents
   the scorer's self-check as a swarm result.
 - The Hygiene agent has to search and record its evidence before calling code dead.
