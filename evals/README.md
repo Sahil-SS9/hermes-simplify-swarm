@@ -17,11 +17,11 @@ evals/
     ├── typescript/red-herring.ts # NEGATIVE: guards that look removable but aren't
     ├── python/messy.py
     ├── python/clean.py           # NEGATIVE: clean code, zero expected findings
-    ├── fixtures/typescript/multi/   # NEGATIVE: an export used by a second file
+    ├── typescript/multi/   # NEGATIVE: an export used by a second file
     ├── go/messy.go
-    ├── fixtures/go/clean.go         # NEGATIVE: clean code
+    ├── go/clean.go         # NEGATIVE: clean code
     ├── rust/messy.rs
-    └── fixtures/rust/clean.rs       # NEGATIVE: clean code
+    └── rust/clean.rs       # NEGATIVE: clean code
 ```
 
 Each *messy* fixture is a deliberately messy file with seeded issues across all

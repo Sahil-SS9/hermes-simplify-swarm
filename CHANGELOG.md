@@ -33,7 +33,7 @@ folder: there are new scripts.
 
 ### Changed
 - The scorer counts a finding only if the file and line match, not just the category.
-- The eval files no longer contain hints, and every language has a clean file.
+- The eval files no longer have comments saying what to find, and every language has a clean file.
 - The documentation no longer claims three agents find more than one, or presents
   the scorer's self-check as a swarm result.
 - The Hygiene agent has to search and record its evidence before calling code dead.

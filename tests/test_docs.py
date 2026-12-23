@@ -18,7 +18,7 @@ PROMISES = {
     "evals/README.md": [
         "`language`, `category`, `subcategory`, `file` and `line`",
         "Put the original paths back in `file` before you run the script",
-        "fixtures/typescript/multi/", "fixtures/go/clean.go", "fixtures/rust/clean.rs",
+        "typescript/multi/", "go/clean.go", "rust/clean.rs",
     ],
     "references/test-bloat.md": [
         "Off unless the user asks",
@@ -82,7 +82,8 @@ PROMISES = {
 
 
 # Rules that were replaced. None may creep back in.
-REPLACED = {"references/deep-mode.md": ["merge *.json"], "evals/README.md": ["Matching is by unique", "line matching is brittle"], "SKILL.md": ["top of SAFE tier", "promote it to the top"]}
+REPLACED = {"references/deep-mode.md": ["merge *.json"], "evals/README.md": ["Matching is by unique", "line matching is brittle", "── fixtures/typescript",
+                                "── fixtures/go", "── fixtures/rust"], "SKILL.md": ["top of SAFE tier", "promote it to the top"]}
 
 
 def flat(text: str) -> str:
