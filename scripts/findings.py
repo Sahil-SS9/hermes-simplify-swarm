@@ -126,6 +126,11 @@ class Refused(Exception):
     pass
 
 
+def unindented(text: bytes) -> bytes:
+    """Agents often drop indentation when quoting, so compare without it."""
+    return b"\n".join(line.strip() for line in text.splitlines()).strip()
+
+
 def proven(finding: dict, sid: str, tests: Path) -> None:
     """Refuse unless the code changed and the tests passed after the change."""
     import snapshot
@@ -138,8 +143,12 @@ def proven(finding: dict, sid: str, tests: Path) -> None:
     path = snapshot.check_path(root, finding["file"])
     old = (store / "saved" / str(index)).read_bytes() if record["files"][index]["before"] else b""
     new = path.read_bytes() if snapshot.exists(path) else b""
-    code = str(finding.get("current_code") or "").strip().encode()
-    if old == new or (code and code in old and new.count(code) >= old.count(code)):
+    code = unindented(str(finding.get("current_code") or "").encode())
+    was, now = unindented(old), unindented(new)
+    if not code or code not in was:
+        raise Refused(f"the quoted code is not in the saved copy of {finding['file']}: "
+                      "quote it exactly, or leave the finding open")
+    if old == new or now.count(code) >= was.count(code):
         raise Refused(f"the code is still there in {finding['file']}")
     try:
         passed = json.loads(tests.read_text(encoding="utf-8")).get("after") == "pass"

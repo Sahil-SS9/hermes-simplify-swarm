@@ -204,6 +204,26 @@ class StatusTests(FindingsCase):
         os.utime(self.code, (later, later))
         self.assert_refused(self.fixed(), "after the test check")
 
+    def quoting(self, quote: str, before: str, after: str):
+        self.code.write_text(before)
+        self.merge(self.report("hygiene", finding("h", line=1, current_code=quote)))
+        self.sid = self.script("snapshot.py", "save", "a.py").stdout.strip()
+        self.gate("before")
+        self.code.write_text(after)
+        self.gate("after")
+        return self.fixed()
+
+    def test_quote_that_lost_its_indentation(self) -> None:
+        before = "def f():\n    for i in x:\n        use(i)\n"
+        quote = "for i in x:\n    use(i)"
+        self.assert_refused(self.quoting(quote, before, before + "y = 1\n"), "still there")
+        self.assertEqual(self.quoting(quote, before, "def f():\n    use_all(x)\n").returncode, 0)
+
+    def test_quote_that_was_never_in_the_file(self) -> None:
+        for quote in ("result += item", ""):
+            with self.subTest(quote=quote):
+                self.assert_refused(self.quoting(quote, "a = 1\n", "a = 2\n"), "not in the saved copy")
+
     def test_fixed_needs_both_proofs(self) -> None:
         self.assert_refused(self.set("fixed"), "--snapshot")
 
