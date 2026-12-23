@@ -51,6 +51,16 @@ def count_tests(output: str) -> int | None:
     return None
 
 
+# A runner's own summary saying something failed, whatever the exit code claims.
+FAILURE_RE = re.compile(
+    r"^FAILED \(|^FAIL(?:\t| |$)|^\s*--- FAIL:|^test result: FAILED"
+    r"|^(?:\u2139|#) fail [1-9]|^\s*[1-9]\d* fail$"
+    r"|^\s*Tests:?\s+.*\b[1-9]\d* failed"
+    r"|^(?:=+ )?(?:\d+ \w+, )*[1-9]\d* (?:failed|errors?)\b.*\bin [\d.]+s",
+    re.M,
+)
+
+
 def hides_exit_code(line: str) -> bool:
     """True if the shell would report something other than the tests' own result."""
     lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
@@ -62,12 +72,17 @@ def hides_exit_code(line: str) -> bool:
 
 
 def run(command: list[str]) -> tuple[int, int | None]:
+    """Run the tests. The exit code is non-zero too if the output reports failures."""
     shell = len(command) == 1
     done = subprocess.run(command[0] if shell else command, shell=shell,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     output = done.stdout.decode("utf-8", errors="replace")
     sys.stdout.write(output if output.endswith("\n") else output + "\n")
-    return done.returncode, count_tests(output)
+    code = done.returncode
+    if code == 0 and FAILURE_RE.search(re.sub(r"\x1b\[[0-9;]*m", "", output)):
+        print("the output reports failures although the command exited 0")
+        code = 1
+    return code, count_tests(output)
 
 
 def before(state: Path, command: list[str]) -> int:

@@ -95,6 +95,28 @@ class GateTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assert_code(self.shell(line), 0, "2 tests ran")
 
+    def test_output_that_reports_failures_fails_whatever_the_exit_code(self) -> None:
+        outputs = {
+            "unittest": "Ran 3 tests in 0.1s\n\nFAILED (failures=1)",
+            "pytest": "===== 1 failed, 2 passed in 0.10s =====",
+            "pytest error": "===== 3 passed, 1 error in 0.10s =====",
+            "jest": "Tests:       1 failed, 2 passed, 3 total",
+            "vitest": "      Tests  1 failed | 2 passed (3)",
+            "node": "\u2139 pass 2\n\u2139 fail 1",
+            "go": "--- FAIL: TestA (0.00s)\nFAIL\nFAIL\tx\t0.002s",
+            "cargo": "test result: FAILED. 2 passed; 1 failed; 0 ignored;",
+            "bun": " 2 pass\n 1 fail\nRan 3 tests across 1 file.",
+        }
+        for name, output in outputs.items():
+            with self.subTest(runner=name):
+                self.assert_code(self.gate("before", output), 1, "already fail")
+                self.gate("before", "Ran 3 tests in 0.1s")
+                self.assert_code(self.gate("after", output), 1, "FAIL")
+
+    def test_passing_output_that_mentions_failure_words(self) -> None:
+        ok = "test_login_failed_twice ... ok\n2 failed logins recorded\nRan 3 tests in 0.1s\n\nOK"
+        self.assert_code(self.gate("before", ok), 0, "3 tests ran")
+
     def test_reads_each_runner(self) -> None:
         outputs = {
             "pytest": ("===== 3 passed, 2 skipped in 0.10s =====", 3),
