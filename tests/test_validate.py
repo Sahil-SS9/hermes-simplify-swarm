@@ -20,6 +20,15 @@ class ValidateTests(RepoCopyTestCase):
         self.edit("SKILL.md", "license: MIT\n", "")
         self.assert_rejected("frontmatter missing 'license:'")
 
+    def test_agent_drifting_from_the_shared_finding_format(self) -> None:
+        for agent in ("hygiene", "clarity", "correctness"):
+            with self.subTest(agent=agent):
+                rel = f"references/{agent}-agent.md"
+                original = (self.repo / rel).read_text(encoding="utf-8")
+                self.edit(rel, '"evidence":', '"proof":')
+                self.assert_rejected(f"{agent}-agent.md: example finding lacks 'evidence'")
+                (self.repo / rel).write_text(original, encoding="utf-8")
+
     def test_broken_reference(self) -> None:
         self.append("README.md", "\nSee [gone](references/not-there.md).\n")
         self.assert_rejected("broken reference -> references/not-there.md")
@@ -62,10 +71,10 @@ class ValidateTests(RepoCopyTestCase):
                     path.write_text(original, encoding="utf-8")
 
     def test_very_long_lines_are_checked_quickly(self) -> None:
-        self.append("references/corrections.md", "\n" + "git checkout x " * 700 + "\n")
+        self.append("references/corrections.md", "\n" + "git checkout x " * 20000 + "\n")
         started = time.monotonic()
         run_script(self.repo, "validate.py")
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertLess(time.monotonic() - started, 10)
 
     def test_harmless_git_commands_are_allowed(self) -> None:
         self.append("SKILL.md", "\n`git checkout main`, `git switch main`, `git diff --cached`, `git blame`\n")

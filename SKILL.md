@@ -1,7 +1,7 @@
 ---
 name: simplify-swarm
 description: Use after writing or modifying code to simplify it with three parallel read-only agents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
-version: 2.0.1
+version: 2.1.0
 author: Sahil Saghir (Sahil-SS9)
 license: MIT
 ---
@@ -15,9 +15,9 @@ the same diff, each focused on a distinct concern. A consolidator merges their
 findings, de-duplicates, and applies changes in risk-tier order: SAFE → CAREFUL
 → RISKY.
 
-**Why three agents instead of one:** no single agent reliably spots dead code,
-naming issues, AND N+1 queries in one pass. Specialization + parallelization
-catches more with less context-burn per agent.
+**Why three agents:** each has one responsibility and a fresh context, so it is not
+anchored on the code's author or on the other concerns. We have not measured that three
+find more than one strong agent would.
 
 **Core principle:** fresh eyes per concern. Analyze first (read-only), consolidate,
 then apply. Never edit during the analysis phase.
@@ -44,6 +44,14 @@ Design rationale is recorded in [`references/decisions.md`](references/decisions
 - "simplify focus on readability" → Clarity only
 - "simplify focus on performance" → Correctness only
 - "simplify focus on hygiene,clarity" → Hygiene + Clarity (skip Correctness)
+
+**Test bloat** is a separate, opt-in report: [`references/test-bloat.md`](references/test-bloat.md).
+
+**Modes.** Standard mode is the default: the three agents. Deep mode ("simplify deep", or
+`mode: deep` in the config) uses the six narrower finders in
+[`references/deep-mode.md`](references/deep-mode.md): more model calls; it found more in one
+small test (see BENCHMARK.md). With a focus or in deep mode, pass `--expect` the names you dispatched to the
+merge step.
 
 **Dry run:** "simplify but don't change anything" / "just report" → run all three,
 present findings, apply nothing.
@@ -93,7 +101,7 @@ content."
 | **Clarity** | Duplication, naming, structure, consistency, comments | CAREFUL | [`references/clarity-agent.md`](references/clarity-agent.md) |
 | **Correctness** | N+1, memory leaks, concurrency, leaky abstractions, silent failures, performance | RISKY | [`references/correctness-agent.md`](references/correctness-agent.md) |
 
-Each agent is read-only and returns structured JSON.
+Each agent is read-only and returns JSON in the [shared format](references/finding-format.md).
 
 ## Supported Languages
 
@@ -159,6 +167,10 @@ three agents:
 The three workers run in parallel over the same diff and do not communicate with
 each other.
 
+**Check that the workers wrote nothing:** before and after dispatch, compare `git status
+--porcelain --untracked-files=all` and `git diff HEAD | git hash-object --stdin` (which
+catches edits to files already changed). Report any difference; do not delete it.
+
 **Before dispatching:** read the three agent definitions (and the relevant
 language packs) so their content can be injected into each worker's context.
 
@@ -185,64 +197,43 @@ in context is scoped to one file at a time to avoid context overflow.
 When all three agents return, merge their findings into a single change plan. Each
 agent returns structured JSON (see the agent definitions for the output schema).
 
-**Merge rules:**
+Save each agent's JSON to a file outside the project, then merge them:
+`python3 <skill-dir>/scripts/findings.py merge hygiene.json clarity.json correctness.json --out merged.json --scope FILES`
+It lists what was not checked, de-duplicates, rejects findings without evidence and sets the lowest tier each type of
+change allows. Without Python, apply the same rules by hand.
 
-1. **De-duplicate:** if two agents flag the same line for the same reason, keep one.
-2. **Resolve conflicts:** if agents disagree (e.g. Clarity says rename, Correctness
-   says the name is part of a public contract), the more conservative agent wins.
-   Public contracts are never renamed.
-3. **Assign risk tier:** each finding inherits its agent's risk tier unless the
-   agent explicitly tagged it higher/lower.
-4. **Sort by tier then by file:** SAFE first, then CAREFUL, then RISKY. Within each
-   tier, group by file to minimize edit churn.
-5. **Drop no-ops:** if a finding would require a change that doesn't improve
-   anything concrete, drop it.
-6. **Elevate multi-agent consensus:** when all three agents independently flag the
-   same issue — especially a runtime crash like a deleted init still referenced at
-   call sites — promote it to the top of the SAFE tier regardless of which agent(s)
-   flagged it. Three-agent agreement is a strong signal the issue is real and
-   urgent. Apply it first and call it out prominently in the report.
-7. **Verify-before-accept:** before a finding with `confidence: "high"` or
-   `override_risk: "RISKY"` is accepted into the plan, re-read it against the
-   tree yourself — grep the cited `file:line`, read both sides of the call chain
-   (throw site AND catch site), and confirm the fix is safe in context. Findings
-   that don't survive verification are downgraded (confidence/risk) or dropped;
-   note the correction so the agents aren't trusted blindly next run.
+**Merge rules** (the script does the first three):
 
-**Consolidation output** — a single structured plan:
-
-```
-## Simplify Swarm — Consolidation Report
-
-### Scope: {N} files analyzed
-
-### Hygiene Findings (SAFE — {count} items)
-- [SAFE] path/to/file.ts:42 — Unused import `lodash`
-...
-
-### Clarity Findings (CAREFUL — {count} items)
-- [CAREFUL] path/to/file.ts:15 — Nested ternary → if/else
-...
-
-### Correctness Findings (RISKY — {count} items)
-- [RISKY] path/to/file.ts:120 — N+1: query inside loop, missing .include()
-...
-```
+1. **De-duplicate** the same problem at the same place.
+2. **Set the tier** to at least what the type of change needs; never lower an agent's.
+3. **Agreement raises priority, never safety.** Agents can share the same wrong reading.
+4. **Resolve conflicts** by taking the more careful view. Public contracts are never renamed.
+5. **Drop no-ops:** a change that improves nothing concrete.
 
 ### Verification Pass (verify-before-apply)
 
-Before presenting, re-read every finding with `confidence: "high"` or
-`override_risk: "RISKY"` against the tree (grep the cited `file:line`, read both
-the throw site and the catch site). Record the outcome:
+Before presenting, re-read every finding with `confidence: "high"` or `override_risk:
+"RISKY"` against the tree (grep the cited `file:line`, read both the throw site and the
+catch site). Drop or downgrade what does not survive, and report the correction rate
+(corrected plus dropped, over all findings).
 
-- {accepted} findings accepted as-is
-- {corrected} findings corrected (confidence or risk downgraded)
-- {dropped} findings dropped (did not survive re-reading)
+### Step 3b — Check Every Finding (optional)
 
-Correction rate = (corrected + dropped) / total. A high rate means the agents
-over-flagged; a low rate with a silent diff means they under-verified. This is
-the swarm's own intervention metric — the consolidator is the "user" steering
-the review ([SWE-Together](https://arxiv.org/abs/2606.29957)).
+Checking is off by default. Do it when the user asks ("simplify and check") or the config
+has `check: true`; it then replaces the verification pass. It costs more model calls and
+has not been shown to improve accuracy.
+
+A second set of agents tries to disprove the findings. Write the claims, without the
+finders' confidence, reasoning or agreement:
+`python3 <skill-dir>/scripts/findings.py claims merged.json --out <outside>/claims`
+Give each batch to one fresh worker per batch, with [`references/checker.md`](references/checker.md)
+as its prompt, all in parallel. Save each answer, then record them:
+`python3 <skill-dir>/scripts/findings.py verdicts merged.json verdict-*.json`
+Refuted findings are listed separately, not applied and not hidden. A missing or unclear
+answer is `not_checked`, never confirmed. If your harness cannot run more workers,
+re-read every finding yourself and record your verdicts the same way.
+
+Present the result in the layout in [`references/report.md`](references/report.md).
 
 ### Approval Gate — HARD STOP
 
@@ -266,6 +257,12 @@ Runs only after the approval gate clears. Apply changes in risk-tier order,
 narrating per tier. After each tier: run tests. If tests fail, undo that tier's
 changes and escalate.
 
+**With checking on, apply confirmed findings.** A `not_checked` finding is applied only if the user picks
+it by name. Refuted findings are never applied.
+
+**Keep it small.** Make the smallest change that fixes each finding. Do not rewrite or
+reformat the code around it.
+
 **Save before you edit.** The files usually hold the user's uncommitted work.
 Before each batch of edits, snapshot every file it will touch, and undo only from
 that snapshot. Never reset files with git. Use `scripts/snapshot.py`; the steps, and a
@@ -288,18 +285,20 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
   comments that explain WHY — intent, workaround rationale, domain context)
 
 ```bash
-# After applying all SAFE changes. {project_test_folder} is where the tests are normally
-# run from (repository root or package), not where the test files are. The brackets
-# bring the shell back to the top. Run every later check the same way.
-(cd {project_test_folder} && {project_test_command})
+# {project_test_folder} is where the tests are normally run from (repository root or
+# package), not where the test files are. Run every later check the same way.
+# Before any edit, then again after all SAFE changes:
+(cd {project_test_folder} && python3 <skill-dir>/scripts/testgate.py before --state <outside>/tests.json -- "{project_test_command}")
+(cd {project_test_folder} && python3 <skill-dir>/scripts/testgate.py after --state <outside>/tests.json -- "{project_test_command}")
 ```
 
-Judge the result by the command's own exit code. Do not pipe it through `tail` or
-`grep`: the pipe reports their success, so a failing suite looks green.
+Never pipe or chain the test command (`| tail`, `; echo`): the result you get is the
+last command's, so a failing suite looks green.
 
-If no test command exists: fall back to a syntax check + import-and-instantiate
-smoke test. If any check fails: restore the SAFE snapshot, report which change
-caused the failure, and ask the user before going on to CAREFUL.
+If `before` fails, apply nothing and say the tests already fail. If `after` fails:
+restore the SAFE snapshot, report which change caused it, and ask the user before going
+on to CAREFUL. With no tests, or exit 3, apply only edits the user picks by name and
+label them unproven. Details: [`references/verification.md`](references/verification.md).
 
 **Tier 2 — CAREFUL (apply with verification), one file at a time:**
 - Rename variables (confirm not an exported/public symbol first)
@@ -313,7 +312,7 @@ caused the failure, and ask the user before going on to CAREFUL.
 for each file with CAREFUL findings:
     1. Snapshot the file, plus every other file the changes touch (e.g. call sites)
     2. Apply all CAREFUL changes for that file, then seal the snapshot
-    3. Run tests from {project_test_folder}, as above
+    3. Run the test check with `after`, as above
     4. If pass → keep the change (commit it only under the rule below)
     5. If fail → restore the snapshot, skip, continue
 ```
@@ -327,11 +326,9 @@ uncommitted and say so. Stage by file name; use "simplify(clarity): {description
 **Critical:** before renaming anything, grep the full codebase to confirm it's not
 an export or public API. If it is, escalate to RISKY tier.
 
-**Concurrency fixes:** when a CAREFUL finding involves a race on shared mutable
-state (e.g. lock scope), use the patterns in
+**Concurrency fixes** (RISKY; a race on shared state, lock scope): use
 [`references/concurrency-fix-patterns.md`](references/concurrency-fix-patterns.md).
-The most common: extract shared data under lock, process outside lock, write
-results under lock. Do not hold a lock during CPU-bound or I/O-bound work.
+Do not hold a lock during CPU-bound or I/O-bound work.
 
 **Tier 3 — RISKY (flag for review, do NOT auto-apply):**
 - N+1 query restructuring
@@ -347,17 +344,16 @@ apply, modify, or ignore.
 
 ### Step 5 — Final Verification (verification ladder)
 
-Make the strongest rung the project supports pass, working up from the cheapest. Run
-each from its usual folder, in brackets as in Tier 1, so a test runner cannot find
-nothing and pass:
+Climb the verification ladder in [`references/verification.md`](references/verification.md):
+syntax, smoke, unit, integration, then build. All that apply must pass. If any fails,
+restore the last tier's snapshots, newest first, and report.
 
-1. **Syntax** — `ast.parse` / `tsc --noEmit` / `go build` / `cargo check` (no parse errors)
-2. **Smoke** — import and instantiate the changed module
-3. **Unit** — `{project_test_command}`
-4. **Integration** — tests exercising cross-module paths
-5. **Build / deploy** — `{project_build_command}` / lint / typecheck
+Then measure: `python3 <skill-dir>/scripts/measure.py ID...` (every snapshot ID, oldest
+first) and put its lines in the final report. If it says GREW, give the reason or undo.
 
-All must pass. If any fail, restore the last tier's snapshots, newest first, and report.
+Close each finding: `python3 <skill-dir>/scripts/findings.py set merged.json ID STATUS`.
+`fixed` needs `--snapshot ID --tests <outside>/tests.json`; `rejected` and `deferred` need
+`--reason`. Report what is still open.
 
 ### Terminal states
 
@@ -384,6 +380,8 @@ Optional `.simplify-swarm.yaml` in project root:
 ```yaml
 simplify:
   enabled: true
+  mode: standard             # standard | deep
+  check: false               # true: a second agent tries to disprove each finding
   auto_apply: false          # Skip approval for SAFE+CAREFUL tiers
   scope: modified            # modified | staged | all | <glob>
   skip_patterns:
@@ -422,9 +420,8 @@ simplify:
 
 ## Common Pitfalls
 
-1. **Editing during analysis phase.** Agents must be read-only. They return JSON
-   findings — the orchestrator applies changes. An agent that edits files directly
-   can conflict with other agents.
+1. **Editing during analysis phase.** Agents must be read-only: they return JSON and
+   the orchestrator applies changes. An agent that edits files can conflict with others.
 
 2. **Over-trusting dead code tools.** `knip` and `ts-prune` flag exports that ARE
    used dynamically (string-based imports, reflection). Always grep for the symbol
@@ -484,16 +481,14 @@ simplify:
 ## Verification Checklist
 
 - [ ] Scope correctly identified (git diff, not full repo)
-- [ ] Dispatch status block printed BEFORE dispatch (user knows what's running and for how long)
-- [ ] All three agents dispatched in parallel (not sequentially)
+- [ ] Status block printed, then all three agents dispatched in parallel
 - [ ] Relevant language packs loaded alongside the agent prompts
 - [ ] Approval gate honoured — no edits before the user replied (unless auto_apply/pre-authorised)
 - [ ] Each agent returned structured JSON (not free text)
 - [ ] Consolidation merged + de-duplicated correctly
-- [ ] Multi-agent consensus items elevated to top of SAFE tier
+- [ ] Findings several agents raised listed first in their tier, never moved to a safer one
 - [ ] Changes applied in SAFE → CAREFUL → RISKY order
 - [ ] Tests pass after each tier
 - [ ] No public API contracts broken
 - [ ] RISKY findings presented to user, not auto-applied
-- [ ] Final lint/typecheck/build all pass
-- [ ] Git diff after application is clean and reviewable
+- [ ] Final lint, typecheck and build pass; the diff is reviewable

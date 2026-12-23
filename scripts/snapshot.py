@@ -142,7 +142,8 @@ def write_atomic(path: Path, data: bytes, mode: int, owner: list[int] | None = N
                     os.chown(tmp, *owner)
             info = os.stat(tmp)
             if [info.st_uid, info.st_gid] == owner:
-                os.chmod(tmp, mode)
+                with contextlib.suppress(OSError):  # root may set owners but not modes
+                    os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
@@ -163,8 +164,9 @@ def load(base: Path, sid: str) -> tuple[Path, dict]:
         raise Refused(f"{sid}: the record is damaged; saved copies are in {store}") from exc
     # Without git a project can arrive with a record someone else wrote.
     for entry in record["files"]:
+        parents = set(Path(entry["path"]).parents)
         for name in (entry["path"], *entry.get("new_dirs", [])):
-            if off_limits(Path(name)):
+            if off_limits(Path(name)) or (name != entry["path"] and Path(name) not in parents):
                 raise Refused(f"{name}: not a project file")
     return store, record
 

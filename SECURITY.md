@@ -33,7 +33,7 @@ across sessions and evade detection).
   Known limits: an edit saved while the swarm is still editing is undone along with the
   swarm's, and only a copy is kept. A save that lands between the last check of a file
   and its replacement is lost. That gap is usually under a millisecond with the undo
-  tool, but can be several seconds when the undo is done by hand.
+  tool. An undo by hand takes seconds; a save made then is normally kept in a side folder.
 - **Deterministic gate.** `python3 scripts/validate.py` rejects structural
   violations (malformed frontmatter, broken links) and directive-injection
   patterns before merge.

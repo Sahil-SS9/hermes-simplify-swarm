@@ -6,7 +6,6 @@ export function buildDashboard(userId: string) {
   // get the user
   const data: any = fetchUser(userId);
 
-  // TODO: remove this old caching code
   // const cache = new Map<string, any>();
   // if (cache.has(userId)) {
   //   return cache.get(userId);
@@ -44,7 +43,6 @@ export function getUser(id: string) {
 function processPosts(posts: any[]) {
   const temp: any[] = [];
   for (const p of posts) {
-    // recomputes the same expensive filter on every iteration (O(n) in an O(n) loop)
     const active = posts.filter((x) => x.score > 0);
     if (active.length > 0) {
       temp.push({ id: p.id, title: p.title, score: p.score * 1.15 });

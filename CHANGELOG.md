@@ -6,6 +6,44 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-23
+
+Results you can check: tests must pass before and after, findings are tracked until
+closed, and unchecked files are listed. Optional deep mode and checking. Update the whole
+folder: there are new scripts.
+
+### Added
+- An opt-in report on duplicate or pointless tests. It never changes a test.
+- An optional deep mode with six narrower finders. Standard mode stays the default.
+- Optional checking (off by default): a second agent tries to disprove each finding.
+  Refuted findings are listed, and unchecked ones are not applied automatically.
+- Guidance on checking suggested fixes and background workers, and a Python rule
+  for sqlite3 connections.
+- The report lists skipped, unsupported and unreported files, so silence is never
+  mistaken for a clean result.
+- Findings are tracked until closed. One can only be marked fixed when the code
+  changed and the tests passed afterwards.
+- `scripts/findings.py` merges the agents' reports, accounts for every finding and
+  sets the lowest risk tier each type of change allows.
+- `scripts/measure.py` reports lines added and removed, and Python complexity
+  before and after. The final report includes it, and growth needs a reason.
+- `scripts/testgate.py` refuses to start on failing tests, and afterwards needs a
+  pass with at least as many tests run. The skill now applies nothing when tests
+  already fail, and without proof applies only edits you pick by name.
+
+### Changed
+- The scorer counts a finding only if the file and line match, not just the category.
+- The eval files no longer have comments saying what to find, and every language has a clean file.
+- The documentation no longer claims three agents find more than one, or presents
+  the scorer's self-check as a swarm result.
+- The Hygiene agent has to search and record its evidence before calling code dead.
+- Agreement between agents raises a finding's priority. It no longer moves it to
+  the SAFE tier.
+- All three agents report findings in one format, now with an `evidence` field.
+- Analysis agents may not write build output into the project, and the skill checks
+  that they wrote nothing.
+- `scripts/score.py` now fails when the score is below `--min-f1` (default 1.0).
+
 ## [2.0.1] - 2026-12-22
 
 If you installed 2.0.0, please update: a failed cleanup could discard uncommitted

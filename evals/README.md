@@ -17,8 +17,11 @@ evals/
     ├── typescript/red-herring.ts # NEGATIVE: guards that look removable but aren't
     ├── python/messy.py
     ├── python/clean.py           # NEGATIVE: clean code, zero expected findings
+    ├── typescript/multi/   # NEGATIVE: an export used by a second file
     ├── go/messy.go
-    └── rust/messy.rs
+    ├── go/clean.go         # NEGATIVE: clean code
+    ├── rust/messy.rs
+    └── rust/clean.rs       # NEGATIVE: clean code
 ```
 
 Each *messy* fixture is a deliberately messy file with seeded issues across all
@@ -36,6 +39,14 @@ models on purpose). They are inputs for analysis, not execution.
 
 ## Scoring
 
+Each seeded issue has a file and line range. A finding counts only if the language,
+category, subcategory, file and line (within two) match. Before scoring a real swarm
+run, copy the fixtures under neutral names: `messy` and `clean` give the answer away.
+Put the original paths back in `file` before you run the script.
+
+The script exits 1 when the total F1 is below `--min-f1` (default 1.0), so it can
+block a change. Use a lower number to compare real swarm runs.
+
 `scripts/score.py` compares a findings report to the manifest and reports
 precision, recall, and F1 per language and overall.
 
@@ -43,12 +54,6 @@ precision, recall, and F1 per language and overall.
 # sanity-check the harness itself: the oracle must score F1 = 1.0
 python3 scripts/score.py evals/findings.sample.json
 ```
-
-Matching is by unique `(category, subcategory)` pair per language. This measures
-**category coverage** (did the swarm surface every class of issue it should?)
-rather than instance-level recall. The trade-off is deliberate: instance-level
-line matching is brittle, and category coverage is the signal that matters for
-"does the skill know this pattern at all."
 
 ## Running the swarm on a fixture
 
@@ -58,7 +63,7 @@ To score a real swarm run:
    `evals/fixtures/typescript/messy.ts`") — or, for an untracked fixture, use the
    full file contents as the diff scope (see SKILL.md "When to Use").
 2. Consolidate the three agents' JSON into one `findings` array, each entry with
-   `language`, `category`, `subcategory`.
+   `language`, `category`, `subcategory`, `file` and `line`.
 3. Run `python3 scripts/score.py <your-findings.json>`.
 
 > **Isolate the fixture from the manifest.** `manifest.json` is the ground truth.
@@ -72,3 +77,9 @@ A result is informative, not pass/fail: precision below ~0.7 signals false
 positives (see `references/swarm-triage-pitfalls.md`); recall below ~0.7 signals
 a missing detection signature (see `CONTRIBUTING.md` → "Adding detection
 patterns").
+
+## Why the red-herring guards are load-bearing
+
+The fixtures carry no explanation, so an agent cannot read the answer. In
+`red-herring.ts`, `raw` is `unknown` from an untrusted boundary, so the type check is
+needed; `user` can be `undefined` when there is no session, so that guard is too.

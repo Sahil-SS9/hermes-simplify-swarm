@@ -12,7 +12,9 @@ Two complementary signals:
 
 1. **Deterministic scoring** — `scripts/score.py` compares a consolidated findings
    report against a manifest of seeded issues and reports precision, recall, and
-   F1 per language and overall. This is the repeatable, CI-enforced number.
+   F1 per language and overall. CI runs it on a hand-written perfect report, so
+   the 1.00 it gets there is a self-check of the scorer, **not** a result the swarm
+   achieved. No swarm run has been scored with this script yet.
 2. **Trajectory review** — because the swarm is a multi-agent process, the *way*
    it runs matters as much as the final list: did it dispatch all three agents in
    parallel, did it consolidate rather than double-apply, did it honour the
@@ -134,3 +136,25 @@ skill evolution fails; this repo is structured against each:
 3. **Trigger blindness** — an agent not recognizing when the skill applies. The
    description carries the trigger in its first line, and the `When to Use`
    section lists concrete trigger phrases and skip conditions.
+
+## Standard against deep mode
+
+One run on six code samples (the four eval languages under neutral file names, plus one
+commit each from two public projects, analysed as whole files). Claude Sonnet 5.6 found and checked, Claude Opus 5.6
+judged every finding without knowing which setup produced it.
+
+| Setup | Distinct real issues | False findings |
+|---|---|---|
+| Three agents | 92 | 0 |
+| Three agents, then checkers | 91 | 0 |
+| Six narrower finders, then checkers | 109 | 0 |
+
+Read it with care:
+
+- One run each. Differences of a few issues are chance.
+- The judge marked no finding false, so it was probably too lenient, and the test could not
+  measure whether checkers remove false findings.
+- The checkers threw out 6 findings and left 31 of 387 as not checked.
+- Four of the six samples are our own seeded files.
+- Each setup had one finding on a file meant to be clean. `score.py` would count it as
+  false; the judge did not.

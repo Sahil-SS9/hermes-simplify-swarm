@@ -12,14 +12,13 @@ reverses a decision below.
 one per concern, consolidated by the orchestrator.
 
 **Rejected:**
-- *One multi-concern agent* — no single pass reliably spots dead code, naming
-  issues, AND N+1 queries; a broad prompt burns context and misses depth.
+- *One multi-concern agent*: one long prompt mixes responsibilities. We have not
+  measured whether it finds less (see ADR-010).
 - *Five-plus agents* — diminishing returns; consolidation cost grows and
   conflict resolution gets harder.
 
-**Basis:** specialization + parallelization catches more with less context-burn
-per agent (the "delegation intelligence" decompose→dispatch→integrate pattern,
-see [SearchSwarm](https://arxiv.org/abs/2606.09730)).
+**Basis:** one responsibility and a fresh context per agent. ADR-010 replaces the
+earlier claim that this catches more.
 
 ## ADR-002 — Risk-tiered application (SAFE/CAREFUL/RISKY)
 
@@ -138,3 +137,27 @@ corrective interventions is a quality signal — the same dual metric as
 feedback turns). Failed fixes are reverted and learned from rather than retried
 blind ([Pyligent](https://arxiv.org/abs/2607.07492): explicit backtrack
 supervision).
+
+## ADR-010: What three agents are for
+
+Three agents stay for separate responsibilities, fresh context and independent reading.
+We do not claim they catch more than one agent: a study of role-specialised code judges
+(arXiv 2511.16708) saw no measurable gain, and we have not measured it for cleanup.
+
+## ADR-011: Evidence over agreement
+
+Each finding needs evidence, and agreement between agents only changes the order it is
+looked at. Agents share habits, so they can be wrong together.
+
+## ADR-012: Scripts for what must not be judgement calls
+
+Undo, the before-and-after test check, merging, risk floors, status changes and the size
+report are scripts. A rule a model can talk itself out of is not a safeguard. Every
+script has a manual fallback described in the instructions.
+
+## ADR-013: Checking and deep mode are options
+
+Both are off by default. In one run on six samples the judge marked no finding false, so
+whether checking removes false findings was not measured; it did throw out some findings
+with unsafe fixes. Deep mode found more real issues in the same run, at more model calls.
+The numbers are in `BENCHMARK.md`.

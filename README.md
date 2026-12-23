@@ -1,7 +1,7 @@
 # Simplify Swarm — Multi-Agent Code Simplification
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/Sahil-SS9/hermes-simplify-swarm/actions/workflows/validate.yml/badge.svg)](https://github.com/Sahil-SS9/hermes-simplify-swarm/actions/workflows/validate.yml)
 
 Most code simplification tools check for style and lint violations. Simplify
@@ -106,7 +106,20 @@ is still editing is undone along with its own if a check then fails. A copy is k
 you have to fetch it from the snapshot folder. During an undo, a save that lands between
 the last check of a file and its replacement is lost, with no copy kept. With the undo
 tool that gap is usually under a millisecond, longer on a busy machine. Without Python the
-agent undoes by hand, and the gap can be several seconds.
+agent undoes by hand over several seconds: a save made then is normally kept in a side
+folder, but you have to fetch it from there.
+
+## What the scripts do
+
+The judgement calls stay with the agents. These steps are scripts, so they are the same
+every time (Python 3.10 or newer, no packages):
+
+| Script | Job |
+|---|---|
+| `snapshot.py` | Undo only the swarm's own edits |
+| `testgate.py` | Tests passed before, and no fewer ran after |
+| `findings.py` | Merge findings, set risk floors, track each to closure, list what was not checked |
+| `measure.py` | Lines and Python complexity before and after |
 
 ## Supported languages
 
@@ -152,7 +165,16 @@ the skill saves copies by hand instead.
 /cleanup
 "deslop this module"
 "/simplify focus on correctness"
+"simplify deep"
 ```
+
+**Checking** (`simplify and check`, or `check: true`) is off by default. A second agent tries
+to disprove each finding. It costs more model calls and has not been shown to improve
+accuracy.
+
+**Deep mode** (`simplify deep`, or `mode: deep` in the config) splits the same categories
+across six narrower finders. It makes more model calls. In one small test it found 20% more
+real issues (see [BENCHMARK.md](BENCHMARK.md#standard-against-deep-mode)). Standard mode is the default.
 
 The skill auto-detects scope via `git diff`. Focus modifiers narrow the swarm to
 one or two agents (`focus on safety`, `focus on readability`, `focus on
@@ -177,7 +199,7 @@ The repo ships a deterministic validator and a detection benchmark:
 
 ```bash
 python3 scripts/validate.py                          # structure, links and unsafe instructions
-python3 scripts/score.py evals/findings.sample.json  # oracle sanity check (F1 = 1.0)
+python3 scripts/score.py evals/findings.sample.json  # scorer self-check, not a swarm result
 ```
 
 `evals/` contains messy-code fixtures with seeded issues across all four
@@ -193,6 +215,9 @@ limitations.
   is flagged RISKY, not auto-applied.
 - **Negative fixtures guard precision** — clean / red-herring code must produce
   zero findings.
+- **Tests must have passed before**, and at least as many must run afterwards.
+- **Fixed means proven** — the code changed and the tests passed since.
+- **Silence is not a clean result** — unchecked files are listed.
 - **Verify-before-apply** — the consolidator re-reads high-confidence / RISKY
   findings against the code and reports a correction rate.
 - **Correction feedback loop** — real-world false positives and negatives feed

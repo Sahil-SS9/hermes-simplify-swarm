@@ -83,3 +83,26 @@ The canonical triage pass after a swarm runs:
    invalidates the data" is a legitimate deferral. Queue for after the window.
 5. **Batch fixes in priority order.** Real bugs first, then root-cause
    architectural fixes, then logging/hardening/hygiene one-liners.
+
+## Agreement between agents is not proof
+
+The agents read the same code with similar habits, so they can be wrong together. Use
+agreement to decide what to check first, then check it. Never move a finding to a safer
+tier because more than one agent raised it.
+
+## Check the suggested fix, not only the finding
+
+A finding can be right and its fix wrong. A `with sqlite3.connect()` block, for one,
+commits but never closes. An agent that rated its own fix SAFE has not tested it.
+
+## Consolidate from final answers only
+
+Some harnesses run workers in the background and show a live transcript that cuts long
+answers short. Merge only each worker's delivered final answer, and never report "no
+findings" from a transcript.
+
+## Name the paths
+
+When reviewing several folders or worktrees in one pass, write every path into each
+worker's instructions, along with what it must not do: edit files, change git state or
+run long jobs.

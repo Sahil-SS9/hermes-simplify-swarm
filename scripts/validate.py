@@ -13,6 +13,8 @@ Checks:
   7. No directive-injection markers in the skill's loadable content
   8. No git commands that throw away uncommitted work
   9. No test or build command run in a way that hides its exit code
+  10. Every agent's example finding has the shared fields
+  11. Deep mode gives every category to exactly one finder
 """
 
 from __future__ import annotations
@@ -240,6 +242,43 @@ def check_no_hidden_exit_codes() -> None:
             err(f"{f.relative_to(ROOT)}: hides the exit code of {m.group(1) or m.group(2)}")
 
 
+# --- 9. One finding format ------------------------------------------------------
+
+SHARED_FIELDS = ("id", "file", "line", "language", "category", "subcategory", "description",
+                 "current_code", "suggested_change", "confidence", "override_risk", "evidence")
+
+
+def check_finding_format() -> None:
+    for f in sorted((ROOT / "references").glob("*-agent.md")):
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        start = text.find('"findings": [')
+        example = text[start:text.find("\n    }", start)] if start >= 0 else ""
+        for name in SHARED_FIELDS:
+            if f'"{name}":' not in example:
+                err(f"{f.name}: example finding lacks '{name}'")
+
+
+# --- 10. Deep mode covers every category once -----------------------------------
+
+
+def check_deep_mode() -> None:
+    deep = ROOT / "references" / "deep-mode.md"
+    if not deep.is_file():
+        return
+    known: set[str] = set()
+    for f in (ROOT / "references").glob("*-agent.md"):
+        for m in re.finditer(r'"category": "([a-z0-9_ |]+)"', f.read_text(encoding="utf-8")):
+            known.update(part.strip() for part in m.group(1).split("|"))
+    rows = [line.split("|") for line in deep.read_text(encoding="utf-8").splitlines()
+            if line.startswith("|")]
+    listed = [name for row in rows if len(row) > 3 for name in re.findall(r"`(\w+)`", row[3])]
+    for name in sorted(known | set(listed)):
+        if name not in known:
+            err(f"deep mode lists unknown category {name}")
+        elif listed.count(name) != 1:
+            err(f"{name} belongs to {listed.count(name)} deep-mode finders")
+
+
 # --- main ---------------------------------------------------------------------
 
 def main() -> int:
@@ -251,6 +290,8 @@ def main() -> int:
     check_no_directive_injection()
     check_no_discard_commands()
     check_no_hidden_exit_codes()
+    check_finding_format()
+    check_deep_mode()
 
     print("=" * 60)
     if ERRORS:
