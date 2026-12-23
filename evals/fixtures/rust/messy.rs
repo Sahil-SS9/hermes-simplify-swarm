@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 #[allow(dead_code)]
 fn unused_helper() -> String {
-    String::from("never called")
+    String::from("helper")
 }
 
 fn load_users(ids: &[i32]) -> Vec<String> {

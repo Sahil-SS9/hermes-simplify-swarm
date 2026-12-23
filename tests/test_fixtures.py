@@ -11,7 +11,7 @@ from helpers import ROOT
 EVALS = ROOT / "evals"
 ANSWERS = re.compile(
     r"zero findings|correct run|not slop|load-bearing|pattern-matcher|recomputes|remove this"
-    r"|keep for reference|O\(n", re.I)
+    r"|keep for reference|never called|O\(n", re.I)
 
 
 class FixtureTests(unittest.TestCase):
@@ -29,6 +29,10 @@ class FixtureTests(unittest.TestCase):
                 self.assertTrue(paths)
                 for rel in paths:
                     self.assertTrue((EVALS / rel).is_file(), rel)
+
+    def test_clean_go_function_is_exported(self) -> None:
+        # An unexported function nobody calls is a real finding, so the file would not be clean.
+        self.assertRegex((EVALS / "fixtures/go/clean.go").read_text(encoding="utf-8"), r"\nfunc [A-Z]")
 
     def test_multi_file_case_uses_its_export_elsewhere(self) -> None:
         folder = EVALS / "fixtures/typescript/multi"
