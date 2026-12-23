@@ -11,6 +11,11 @@ AGENT_RULE = "Do not create, edit or delete any file, including build output."
 SKIPPED_RULE = "List every file you skipped or only partly read in `not_checked`"
 
 PROMISES = {
+    "references/test-bloat.md": [
+        "Off unless the user asks",
+        "Report only. Never delete, edit or skip a test.",
+        "Do not create, edit or delete any file, including build output.",
+    ],
     "references/checker.md": [
         "Your job is to try to prove each claim wrong.",
         "Do not create, edit or delete any file, including build output.",

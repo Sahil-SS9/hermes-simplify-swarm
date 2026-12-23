@@ -45,6 +45,8 @@ Design rationale is recorded in [`references/decisions.md`](references/decisions
 - "simplify focus on performance" → Correctness only
 - "simplify focus on hygiene,clarity" → Hygiene + Clarity (skip Correctness)
 
+**Test bloat** is a separate, opt-in report: [`references/test-bloat.md`](references/test-bloat.md).
+
 **Modes.** Standard mode is the default: the three agents. Deep mode ("simplify deep", or
 `mode: deep` in the config) uses the six narrower finders in
 [`references/deep-mode.md`](references/deep-mode.md): more model calls, not yet shown to
