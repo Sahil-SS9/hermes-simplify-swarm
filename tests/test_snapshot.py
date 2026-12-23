@@ -210,6 +210,20 @@ class RestoreTests(SnapshotCase):
         self.assertIn("symlink", self.run_tool("save", "link/../a.py", ok=False))
         self.save("pkg/../a.py")
 
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges")
+    def test_planted_record_cannot_remove_an_unrelated_folder(self) -> None:
+        # save only ever lists parents of the new file, so anything else is planted.
+        sid = self.save("--new", "x.py")
+        self.run_tool("seal", sid)
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        record = json.loads((store / "record.json").read_text())
+        record["files"][0]["new_dirs"] = ["link/deep"]
+        (store / "record.json").write_text(json.dumps(record))
+        (self.base / "elsewhere" / "deep").mkdir(parents=True)
+        (self.root / "link").symlink_to(self.base / "elsewhere")
+        self.assertIn("not a project file", self.run_tool("restore", sid, "--force", ok=False))
+        self.assertTrue((self.base / "elsewhere" / "deep").is_dir())
+
     def test_project_path_typed_with_other_capitals(self) -> None:
         self.write("a.py", b"mine\n")
         shouted = self.base / "PROJECT"
