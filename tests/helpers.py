@@ -17,7 +17,8 @@ KEEP = ("PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "HOME", "USERPROFILE", "TMPD
 
 
 def child_env(**extra: str) -> dict[str, str]:
-    return {**{name: os.environ[name] for name in KEEP if name in os.environ}, **extra}
+    kept = {name: value for name in KEEP if (value := os.environ.get(name)) is not None}
+    return {**kept, **extra}
 
 
 def run_script(root: Path, name: str, *args: str) -> subprocess.CompletedProcess:
