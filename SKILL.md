@@ -159,9 +159,9 @@ three agents:
 The three workers run in parallel over the same diff and do not communicate with
 each other.
 
-**Check that the workers wrote nothing:** compare `git status --porcelain
---untracked-files=all` from before and after dispatch. Tell the user about any
-difference, and do not delete what you did not create.
+**Check that the workers wrote nothing:** before and after dispatch, compare `git status
+--porcelain --untracked-files=all` and `git diff HEAD | git hash-object --stdin` (which
+catches edits to files already changed). Report any difference; do not delete it.
 
 **Before dispatching:** read the three agent definitions (and the relevant
 language packs) so their content can be injected into each worker's context.

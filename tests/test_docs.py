@@ -21,6 +21,7 @@ PROMISES = {
         "Never pipe or chain the test command",
         "Agreement raises priority, never safety.",
         "Check that the workers wrote nothing",
+        "git diff HEAD | git hash-object --stdin",
         "Make the smallest change that fixes each finding",
         "give the reason or undo",
         "leave the edits uncommitted by default",
