@@ -18,6 +18,7 @@ PROMISES = {
         "**Save before you edit.**",
         "Please don't save these files while I edit or undo: an edit saved then can be lost.",
         "Never reset files with git.",
+        "Never pipe or chain the test command",
         "Agreement raises priority, never safety.",
         "Check that the workers wrote nothing",
         "Make the smallest change that fixes each finding",

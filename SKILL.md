@@ -299,6 +299,9 @@ extractions), RISKY changes are behaviour-changing or hard to reverse
 (cd {project_test_folder} && python3 <skill-dir>/scripts/testgate.py after --state <outside>/tests.json -- "{project_test_command}")
 ```
 
+Never pipe or chain the test command (`| tail`, `; echo`): the result you get is the
+last command's, so a failing suite looks green.
+
 If `before` fails, apply nothing and say the tests already fail. If `after` fails:
 restore the SAFE snapshot, report which change caused it, and ask the user before going
 on to CAREFUL. With no tests, or exit 3, apply only edits the user picks by name and
@@ -484,8 +487,7 @@ simplify:
 ## Verification Checklist
 
 - [ ] Scope correctly identified (git diff, not full repo)
-- [ ] Dispatch status block printed BEFORE dispatch (user knows what's running and for how long)
-- [ ] All three agents dispatched in parallel (not sequentially)
+- [ ] Status block printed, then all three agents dispatched in parallel
 - [ ] Relevant language packs loaded alongside the agent prompts
 - [ ] Approval gate honoured — no edits before the user replied (unless auto_apply/pre-authorised)
 - [ ] Each agent returned structured JSON (not free text)
@@ -495,5 +497,4 @@ simplify:
 - [ ] Tests pass after each tier
 - [ ] No public API contracts broken
 - [ ] RISKY findings presented to user, not auto-applied
-- [ ] Final lint/typecheck/build all pass
-- [ ] Git diff after application is clean and reviewable
+- [ ] Final lint, typecheck and build pass; the diff is reviewable
