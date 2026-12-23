@@ -6,8 +6,8 @@
                                     [--snapshot ID --tests FILE]
 
 Each REPORT is one agent's JSON, with or without a code fence around it. Every
-finding ends up kept, counted as a duplicate (same file, line and subcategory) or
-listed as rejected with the reason. The tier is the higher of what the agent said
+finding ends up kept, counted as a duplicate (same file, line and subcategory, from
+another agent or a word-for-word repeat) or listed as rejected with the reason. The tier is the higher of what the agent said
 and the lowest tier the type of change allows. --scope names the files that were
 meant to be analysed; anything skipped, unsupported or missing an agent's report is
 listed as not checked, and only a run with no gaps says "no issues found".
@@ -93,6 +93,11 @@ def merge(paths: list[str], scope: list[str]) -> dict:
                 continue
             key = (str(finding["file"]), str(finding["line"]), str(finding["subcategory"]))
             tier = max(finding["override_risk"], floor(finding), key=TIERS.index)
+            # One agent listing two things on a line means two things, not a repeat.
+            while key in kept and agent in kept[key]["agents"]:
+                key += (str(finding.get("current_code")),)
+                if key in kept and kept[key].get("current_code") == finding.get("current_code"):
+                    break
             if key in kept:
                 duplicates += 1
                 entry = kept[key]

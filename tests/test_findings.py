@@ -52,6 +52,13 @@ class MergeTests(FindingsCase):
         self.assertEqual(merged["counts"], {"in": 4, "kept": 2, "duplicates": 1, "rejected": 1})
         self.assertIn("evidence", merged["rejected"][0]["reason"])
 
+    def test_one_agent_listing_two_things_on_one_line_keeps_both(self) -> None:
+        one = self.report("hygiene", finding("h1", current_code="os"), finding("h2", current_code="sys"))
+        two = self.report("clarity", finding("c1", current_code="os"))
+        merged = self.merge(one, two)
+        self.assertEqual(merged["counts"], {"in": 3, "kept": 2, "duplicates": 1, "rejected": 0})
+        self.assertEqual(sorted(f["current_code"] for f in merged["findings"]), ["os", "sys"])
+
     def test_the_type_of_change_sets_the_lowest_tier(self) -> None:
         cases = {"unused_import": "SAFE", "commented_code": "SAFE", "generic_name": "CAREFUL",
                  "nested_ternary": "CAREFUL", "something_new": "CAREFUL"}
