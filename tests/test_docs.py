@@ -11,6 +11,11 @@ AGENT_RULE = "Do not create, edit or delete any file, including build output."
 SKIPPED_RULE = "List every file you skipped or only partly read in `not_checked`"
 
 PROMISES = {
+    "evals/README.md": [
+        "`language`, `category`, `subcategory`, `file` and `line`",
+        "Put the original paths back in `file` before you run the script",
+        "fixtures/typescript/multi/", "fixtures/go/clean.go", "fixtures/rust/clean.rs",
+    ],
     "references/test-bloat.md": [
         "Off unless the user asks",
         "Report only. Never delete, edit or skip a test.",
@@ -72,7 +77,7 @@ PROMISES = {
 
 
 # Rules that were replaced. None may creep back in.
-REPLACED = {"SKILL.md": ["top of SAFE tier", "promote it to the top"]}
+REPLACED = {"evals/README.md": ["Matching is by unique", "line matching is brittle"], "SKILL.md": ["top of SAFE tier", "promote it to the top"]}
 
 
 def flat(text: str) -> str:
