@@ -127,6 +127,10 @@ class GateTests(unittest.TestCase):
         self.assert_code(self.gate("before", both), 0, "4 tests ran")
         self.assert_code(self.gate("after", "      Tests  2 passed (2)\n1 passed in 0.01s"), 1, "4 before, 3 after")
 
+    def test_passing_go_suite_that_prints_fail_lines(self) -> None:
+        output = "=== RUN   TestOuter\n--- FAIL: TestInner (0.00s)\n--- PASS: TestOuter (0.00s)\nok  \tx\t0.002s"
+        self.assert_code(self.gate("before", output), 0, "2 tests ran")
+
     def test_reads_each_runner(self) -> None:
         outputs = {
             "pytest": ("===== 3 passed, 2 skipped in 0.10s =====", 3),

@@ -54,7 +54,7 @@ def count_tests(output: str) -> int | None:
 
 # A runner's own summary saying something failed, whatever the exit code claims.
 FAILURE_RE = re.compile(
-    r"^FAILED \(|^FAIL(?:\t| |$)|^\s*--- FAIL:|^test result: FAILED"
+    r"^FAILED \(|^FAIL(?:\t| |$)|^test result: FAILED"
     r"|^(?:\u2139|#) fail [1-9]|^\s*[1-9]\d* fail$"
     r"|^\s*Tests:?\s+.*\b[1-9]\d* failed"
     r"|^(?:=+ )?(?:\d+ \w+, )*[1-9]\d* (?:failed|errors?)\b.*\bin [\d.]+s",
