@@ -1,7 +1,7 @@
 ---
 name: simplify-swarm
 description: Use after writing or modifying code to simplify it with three parallel read-only agents (Hygiene, Clarity, Correctness) applied in SAFE→CAREFUL→RISKY order.
-version: 2.0.1
+version: 2.1.0
 author: Sahil Saghir (Sahil-SS9)
 license: MIT
 ---

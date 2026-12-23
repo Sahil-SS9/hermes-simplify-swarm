@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-23
+
+Results you can check: tests must pass before and after, findings are tracked until
+closed, and unchecked files are listed. Update the whole folder: there are new scripts.
+
 ### Added
 - Guidance on checking suggested fixes and background workers, and a Python rule
   for sqlite3 connections.
