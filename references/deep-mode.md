@@ -19,4 +19,4 @@ category belongs to exactly one finder. Checking, merging and approval are uncha
 Tell each finder its name, and to put that name in `agent`. Then name all six to the
 merge step, so a finder that never reported shows up as not checked:
 
-`findings.py merge *.json --out merged.json --scope FILES --expect deadcode slop reuse readability failures performance`
+`findings.py merge deadcode.json slop.json reuse.json readability.json failures.json performance.json --out merged.json --scope FILES --expect deadcode slop reuse readability failures performance`

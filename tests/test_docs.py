@@ -11,6 +11,10 @@ AGENT_RULE = "Do not create, edit or delete any file, including build output."
 SKIPPED_RULE = "List every file you skipped or only partly read in `not_checked`"
 
 PROMISES = {
+    "BENCHMARK.md": [
+        "analysed as whole files",
+        "Each setup had one finding on a file meant to be clean",
+    ],
     "evals/README.md": [
         "`language`, `category`, `subcategory`, `file` and `line`",
         "Put the original paths back in `file` before you run the script",
@@ -40,6 +44,7 @@ PROMISES = {
         "pass `--expect` the names you dispatched",
         "findings.py claims merged.json",
         "Checking is off by default",
+        "correction rate (corrected plus dropped, over all findings)",
         "re-read every finding with `confidence: \"high\"` or `override_risk: \"RISKY\"`",
         "check: false",
         "one fresh worker per batch",
@@ -77,7 +82,7 @@ PROMISES = {
 
 
 # Rules that were replaced. None may creep back in.
-REPLACED = {"evals/README.md": ["Matching is by unique", "line matching is brittle"], "SKILL.md": ["top of SAFE tier", "promote it to the top"]}
+REPLACED = {"references/deep-mode.md": ["merge *.json"], "evals/README.md": ["Matching is by unique", "line matching is brittle"], "SKILL.md": ["top of SAFE tier", "promote it to the top"]}
 
 
 def flat(text: str) -> str:

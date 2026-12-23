@@ -214,7 +214,8 @@ change allows. Without Python, apply the same rules by hand.
 
 Before presenting, re-read every finding with `confidence: "high"` or `override_risk:
 "RISKY"` against the tree (grep the cited `file:line`, read both the throw site and the
-catch site). Drop or downgrade what does not survive, and report how many you did.
+catch site). Drop or downgrade what does not survive, and report the correction rate
+(corrected plus dropped, over all findings).
 
 ### Step 3b — Check Every Finding (optional)
 
