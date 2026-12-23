@@ -122,6 +122,11 @@ class GateTests(unittest.TestCase):
         self.assert_code(self.gate("before", " 3 pass\n 0 fail\nRan 3 tests across 1 file."), 0, "3 tests ran")
         self.assert_code(self.gate("after", skipped), 3, "UNPROVEN")
 
+    def test_two_runners_are_added_up(self) -> None:
+        both = "      Tests  2 passed (2)\n2 passed in 0.01s"
+        self.assert_code(self.gate("before", both), 0, "4 tests ran")
+        self.assert_code(self.gate("after", "      Tests  2 passed (2)\n1 passed in 0.01s"), 1, "4 before, 3 after")
+
     def test_reads_each_runner(self) -> None:
         outputs = {
             "pytest": ("===== 3 passed, 2 skipped in 0.10s =====", 3),

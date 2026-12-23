@@ -10,7 +10,7 @@ green by deleting or skipping one. Put FILE outside the project.
 
 A single quoted COMMAND is run by the shell, and may not pipe or chain the tests in
 a way that loses their exit code (`|`, `||`, `;`, `&`). Counts are read from unittest,
-pytest, Jest, Vitest, node:test, Bun, `go test -v` and Cargo output.
+pytest, Jest, Vitest, node:test, `go test -v` and Cargo output.
 
 Stdlib-only. Exit 0 passed, 1 failed or refused, 3 passed but unproven because
 the number of tests could not be read or was zero.
@@ -28,30 +28,28 @@ from pathlib import Path
 
 
 def count_tests(output: str) -> int | None:
-    """How many tests actually ran, or None if the output does not say."""
+    """How many tests actually ran, or None if the output does not say.
+
+    One command can run several runners, so every summary found is added up.
+    """
     output = re.sub(r"\x1b\[[0-9;]*m", "", output)
-    bun = re.findall(r"^\s*(\d+) (?:pass|fail)$", output, re.M)
-    if bun:  # its "Ran N tests across" line also counts the skipped ones
-        return sum(map(int, bun))
+    found: list[int] = []
     ran = re.findall(r"^Ran (\d+) tests?(?: in [\d.]+s)?\s*$", output, re.M)
-    if ran:  # unittest
+    if ran:  # unittest. Bun's "Ran N tests across" includes skips and is not matched.
         skipped = sum(map(int, re.findall(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", output, re.M)))
-        return sum(map(int, ran)) - skipped
-    cargo = re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", output, re.M)
-    if cargo:
-        return sum(int(p) + int(f) for p, f in cargo)
-    node = re.findall(r"^(?:\u2139|#) (?:pass|fail) (\d+)$", output, re.M)
-    if node:
-        return sum(map(int, node))
+        found.append(sum(map(int, ran)) - skipped)
+    for p, f in re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", output, re.M):
+        found.append(int(p) + int(f))  # cargo
+    found += map(int, re.findall(r"^(?:\u2139|#) (?:pass|fail) (\d+)$", output, re.M))  # node
+    found += map(int, re.findall(r"^\s*(\d+) (?:pass|fail)$", output, re.M))  # bun
     go = re.findall(r"^\s*--- (?:PASS|FAIL):", output, re.M)
     if go:
-        return len(go)
-    # Jest ("Tests: 3 passed"), Vitest ("Tests  3 passed (3)"), then pytest's summary.
-    lines = re.findall(r"^\s*Tests:?\s+(.*(?:passed|failed).*)$", output, re.M) or re.findall(
-        r"^(?:=+ )?(\d+ (?:passed|failed)\b.*\bin [\d.]+s.*)$", output, re.M)
-    if lines:
-        return sum(int(n) for line in lines for n in re.findall(r"(\d+) (?:passed|failed)\b", line))
-    return None
+        found.append(len(go))
+    # Jest ("Tests: 3 passed"), Vitest ("Tests  3 passed (3)") and pytest's summary.
+    for line in re.findall(r"^\s*Tests:?\s+(.*(?:passed|failed).*)$", output, re.M) + re.findall(
+            r"^(?:=+ )?(\d+ (?:passed|failed)\b.*\bin [\d.]+s.*)$", output, re.M):
+        found += map(int, re.findall(r"(\d+) (?:passed|failed)\b", line))
+    return sum(found) if found else None
 
 
 # A runner's own summary saying something failed, whatever the exit code claims.
