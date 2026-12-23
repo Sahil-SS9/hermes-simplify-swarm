@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- A second set of agents tries to disprove every finding before you see it. Refuted
+  findings are listed, and unchecked ones are never applied automatically.
+
 ### Changed
 - The scorer counts a finding only if the file and line match, not just the category.
 - The eval files no longer contain hints, and every language has a clean file.

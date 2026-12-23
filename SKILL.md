@@ -194,56 +194,27 @@ Save each agent's JSON to a file outside the project, then merge them:
 It lists what was not checked, de-duplicates, rejects findings without evidence and sets the lowest tier each type of
 change allows. Without Python, apply the same rules by hand.
 
-**Merge rules:**
+**Merge rules** (the script does the first three):
 
-1. **De-duplicate:** if two agents flag the same line for the same reason, keep one.
-2. **Resolve conflicts:** if agents disagree (e.g. Clarity says rename, Correctness
-   says the name is part of a public contract), the more conservative agent wins.
-   Public contracts are never renamed.
-3. **Assign risk tier:** each finding inherits its agent's risk tier unless the
-   agent explicitly tagged it higher/lower.
-4. **Sort by tier then by file:** SAFE first, then CAREFUL, then RISKY. Within each
-   tier, group by file to minimize edit churn.
-5. **Drop no-ops:** if a finding would require a change that doesn't improve
-   anything concrete, drop it.
-6. **Agreement raises priority, never safety.** List a finding that several agents raised
-   first within its tier. It keeps that tier and still needs evidence: agents can share
-   the same wrong reading.
-7. **Verify before accepting:** see the verification pass below.
+1. **De-duplicate** the same problem at the same place.
+2. **Set the tier** to at least what the type of change needs; never lower an agent's.
+3. **Agreement raises priority, never safety.** Agents can share the same wrong reading.
+4. **Resolve conflicts** by taking the more careful view. Public contracts are never renamed.
+5. **Drop no-ops:** a change that improves nothing concrete.
 
-**Consolidation output** — a single structured plan:
+### Step 3b — Check Every Finding
 
-```
-## Simplify Swarm — Consolidation Report
+A second set of agents tries to disprove the findings. Write the claims, without the
+finders' confidence, reasoning or agreement:
+`python3 <skill-dir>/scripts/findings.py claims merged.json --out <outside>/claims`
+Give each batch to one fresh worker per batch, with [`references/checker.md`](references/checker.md)
+as its prompt, all in parallel. Save each answer, then record them:
+`python3 <skill-dir>/scripts/findings.py verdicts merged.json verdict-*.json`
+Refuted findings are listed separately, not applied and not hidden. A missing or unclear
+answer is `not_checked`, never confirmed. If your harness cannot run more workers,
+re-read every finding yourself and record your verdicts the same way.
 
-### Scope: {N} files analyzed
-### Not checked: {files and why, or "none"}
-
-### Hygiene Findings (SAFE — {count} items)
-- [SAFE] path/to/file.ts:42 — Unused import `lodash`
-...
-
-### Clarity Findings (CAREFUL — {count} items)
-- [CAREFUL] path/to/file.ts:15 — Nested ternary → if/else
-...
-
-### Correctness Findings (RISKY — {count} items)
-- [RISKY] path/to/file.ts:120 — N+1: query inside loop, missing .include()
-...
-```
-
-### Verification Pass (verify-before-apply)
-
-Before presenting, re-read every finding with `confidence: "high"` or
-`override_risk: "RISKY"` against the tree (grep the cited `file:line`, read both
-the throw site and the catch site). Record the outcome:
-
-- {accepted} findings accepted as-is
-- {corrected} findings corrected (confidence or risk downgraded)
-- {dropped} findings dropped (did not survive re-reading)
-
-Correction rate = (corrected + dropped) / total: the swarm's own intervention metric
-([SWE-Together](https://arxiv.org/abs/2606.29957)). High means the agents over-flagged.
+Present the result in the layout in [`references/report.md`](references/report.md).
 
 ### Approval Gate — HARD STOP
 
@@ -266,6 +237,9 @@ skill violation: the report exists so the user can veto before files change.
 Runs only after the approval gate clears. Apply changes in risk-tier order,
 narrating per tier. After each tier: run tests. If tests fail, undo that tier's
 changes and escalate.
+
+**Apply confirmed findings.** A `not_checked` finding is applied only if the user picks
+it by name. Refuted findings are never applied.
 
 **Keep it small.** Make the smallest change that fixes each finding. Do not rewrite or
 reformat the code around it.

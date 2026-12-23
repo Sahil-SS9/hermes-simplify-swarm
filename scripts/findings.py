@@ -2,6 +2,8 @@
 """Merge the agents' findings.
 
     python3 scripts/findings.py merge REPORT [REPORT ...] --out merged.json [--scope FILE ...]
+    python3 scripts/findings.py claims merged.json --out FOLDER
+    python3 scripts/findings.py verdicts merged.json VERDICT [VERDICT ...]
     python3 scripts/findings.py set merged.json ID STATUS [--reason TEXT]
                                     [--snapshot ID --tests FILE]
 
@@ -11,6 +13,11 @@ another agent or a word-for-word repeat) or listed as rejected with the reason. 
 and the lowest tier the type of change allows. --scope names the files that were
 meant to be analysed; anything skipped, unsupported or missing an agent's report is
 listed as not checked, and only a run with no gaps says "no issues found".
+
+"claims" writes one batch per file for the checkers, without the finders' confidence,
+reasoning or agreement. "verdicts" records what the checkers found: refuted findings
+move to their own list, and anything missing, unclear or contradictory is not_checked,
+never confirmed.
 
 A finding is open, fixed, rejected, deferred or not_checked. "fixed" needs the
 snapshot taken before the edit and the testgate.py state file: the code must have
@@ -48,12 +55,12 @@ def floor(finding: dict) -> str:
     return "SAFE" if finding["subcategory"] in DELETIONS else "CAREFUL"
 
 
-def read_report(path: Path) -> dict:
+def read_json(path: Path, key: str) -> dict:
     text = path.read_text(encoding="utf-8-sig")
     fenced = re.search(r"```(?:json)?\s*\n(.*?)\n```", text, re.S)
     report = json.loads(fenced.group(1) if fenced else text)
-    if not isinstance(report, dict) or not isinstance(report.get("findings"), list):
-        raise ValueError("no 'findings' list")
+    if not isinstance(report, dict) or not isinstance(report.get(key), list):
+        raise ValueError(f"no '{key}' list")
     return report
 
 
@@ -75,7 +82,7 @@ def merge(paths: list[str], scope: list[str]) -> dict:
     reported, skipped = set(), []
     for name in paths:
         try:
-            report = read_report(Path(name))
+            report = read_json(Path(name), "findings")
         except (OSError, ValueError) as exc:
             errors.append({"report": name, "reason": str(exc)})
             continue
@@ -184,6 +191,58 @@ def set_status(args: argparse.Namespace) -> None:
     print(f"{args.id}: {args.status}")
 
 
+# All a checker is told: the claim and where to look.
+CLAIM = ("id", "file", "line", "language", "subcategory", "description", "current_code",
+         "suggested_change")
+VERDICTS = ("confirmed", "refuted", "not_checked")
+
+
+def claims(merged: Path, out: Path) -> None:
+    result = json.loads(merged.read_text(encoding="utf-8"))
+    by_file: dict[str, list] = {}
+    for f in result["findings"]:
+        by_file.setdefault(str(f["file"]), []).append({k: f.get(k) for k in CLAIM})
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("claims-*.json"):
+        old.unlink()
+    for n, (file, batch) in enumerate(sorted(by_file.items()), 1):
+        (out / f"claims-{n}.json").write_text(
+            json.dumps({"file": file, "claims": batch}, indent=2), encoding="utf-8")
+    print(f"{len(by_file)} batches in {out}")
+
+
+def apply_verdicts(merged: Path, paths: list[str]) -> int:
+    result = json.loads(merged.read_text(encoding="utf-8"))
+    said: dict[str, list] = {}
+    unreadable = 0
+    for name in paths:
+        try:
+            rows = read_json(Path(name), "verdicts")["verdicts"]
+        except (OSError, ValueError) as exc:
+            print(f"  UNREADABLE {name}: {exc}")
+            unreadable += 1
+            continue
+        for row in rows:
+            if isinstance(row, dict):
+                said.setdefault(str(row.get("id")), []).append(row)
+    kept, refuted = [], result.get("refuted", [])
+    for f in result["findings"]:
+        rows = said.get(f["id"], [])
+        answers = {r.get("verdict") for r in rows if r.get("verdict") in VERDICTS and r.get("evidence")}
+        clear = len(answers) == 1 and len(answers) == len({r.get("verdict") for r in rows})
+        f["check"] = answers.pop() if clear else "not_checked"
+        if clear:
+            f["check_evidence"] = str(rows[0]["evidence"])
+        (refuted if f["check"] == "refuted" else kept).append(f)
+    result["findings"], result["refuted"] = kept, refuted
+    merged.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    for f in kept:
+        print(f"  {f['check'].upper()} {f['id']} [{f['tier']}] {f['file']}:{f['line']} {f['description']}")
+    for f in refuted:
+        print(f"  REFUTED {f['id']} {f['file']}:{f['line']}: {f.get('check_evidence')}")
+    return 2 if unreadable else 0
+
+
 def show(result: dict) -> None:
     c = result["counts"]
     print(f"{c['in']} findings in: {c['kept']} kept, {c['duplicates']} duplicates, "
@@ -208,6 +267,12 @@ def main() -> int:
     merging.add_argument("reports", nargs="+")
     merging.add_argument("--out", required=True, type=Path)
     merging.add_argument("--scope", nargs="*", default=[], help="files meant to be analysed")
+    claiming = sub.add_parser("claims")
+    claiming.add_argument("merged", type=Path)
+    claiming.add_argument("--out", required=True, type=Path)
+    judging = sub.add_parser("verdicts")
+    judging.add_argument("merged", type=Path)
+    judging.add_argument("verdicts", nargs="+")
     setting = sub.add_parser("set")
     setting.add_argument("merged", type=Path)
     setting.add_argument("id")
@@ -217,6 +282,15 @@ def main() -> int:
     setting.add_argument("--tests", type=Path)
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")
+    if args.command in ("claims", "verdicts"):
+        try:
+            if args.command == "claims":
+                claims(args.merged, args.out)
+                return 0
+            return apply_verdicts(args.merged, args.verdicts)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 1
     if args.command == "set":
         try:
             set_status(args)

@@ -134,6 +134,53 @@ class NotCheckedTests(FindingsCase):
         self.assertNotIn("NO ISSUES FOUND", self.output)
         self.assertIn("NOT A CLEAN RESULT", self.output)
 
+class CheckerTests(FindingsCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.merge(self.report("hygiene", finding("h1"), finding("h2", line=9)),
+                   self.report("clarity", finding("c1", file="b.py", subcategory="generic_name")))
+
+    def verdicts(self, name: str, *rows: tuple) -> str:
+        body = [{"id": i, "verdict": v, "evidence": e} for i, v, e in rows]
+        (self.dir / name).write_text(json.dumps({"verdicts": body}))
+        return name
+
+    def apply(self, *files: str, code: int = 0) -> dict:
+        done = self.tool("verdicts", "merged.json", *files)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.output = done.stdout
+        return json.loads((self.dir / "merged.json").read_text())
+
+    def test_claims_carry_no_opinions(self) -> None:
+        self.assertEqual(self.tool("claims", "merged.json", "--out", "claims").returncode, 0)
+        batches = sorted((self.dir / "claims").glob("*.json"))
+        self.assertEqual(len(batches), 2)  # one per file
+        claims = [c for b in batches for c in json.loads(b.read_text())["claims"]]
+        self.assertEqual({c["id"] for c in claims}, {"h1", "h2", "c1"})
+        for claim in claims:
+            for hidden in ("confidence", "evidence", "agents", "priority", "override_risk", "tier"):
+                self.assertNotIn(hidden, claim)
+
+    def test_confirmed_and_refuted(self) -> None:
+        merged = self.apply(self.verdicts("v.json", ("h1", "confirmed", "searched"),
+                                          ("h2", "refuted", "used in x.py"), ("c1", "confirmed", "read")))
+        self.assertEqual({f["id"]: f["check"] for f in merged["findings"]}, {"h1": "confirmed", "c1": "confirmed"})
+        self.assertEqual([(f["id"], f["check_evidence"]) for f in merged["refuted"]], [("h2", "used in x.py")])
+        self.assertIn("REFUTED h2", self.output)
+
+    def test_anything_unclear_is_never_confirmed(self) -> None:
+        (self.dir / "broken.json").write_text("nonsense")
+        first = self.verdicts("a.json", ("h1", "confirmed", ""), ("h2", "confirmed", "x"), ("zz", "refuted", "x"))
+        second = self.verdicts("b.json", ("h2", "refuted", "y"), ("c1", "maybe", "z"))
+        merged = self.apply(first, second, "broken.json", code=2)
+        self.assertEqual({f["id"]: f["check"] for f in merged["findings"]},
+                         {"h1": "not_checked", "h2": "not_checked", "c1": "not_checked"})
+        self.assertEqual(merged["refuted"], [])
+
+    def test_no_checker_at_all(self) -> None:
+        merged = self.apply("missing.json", code=2)
+        self.assertEqual({f["check"] for f in merged["findings"]}, {"not_checked"})
+
 
 class StatusTests(FindingsCase):
     """A finding can only be called fixed when the code changed and the tests passed after."""
