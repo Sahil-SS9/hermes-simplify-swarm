@@ -76,6 +76,25 @@ class GateTests(unittest.TestCase):
                                  "--", line], capture_output=True, text=True, cwd=self.dir)
         self.assert_code(result, 0, "2 tests ran")
 
+    def shell(self, line: str):
+        return subprocess.run([sys.executable, str(SCRIPT), "before", "--state", str(self.state),
+                               "--", line], capture_output=True, text=True, cwd=self.dir)
+
+    def test_command_that_hides_its_exit_code_is_refused(self) -> None:
+        run = f"{shlex.quote(sys.executable)} -c \"print('Ran 2 tests in 0.1s')\""
+        for line in (f"{run} | tail -5", f"{run} 2>&1 | tail -5", f"{run} || true",
+                     f"{run}; echo done", f"{run} |& cat", f"{run} &"):
+            with self.subTest(line=line):
+                result = self.shell(line)
+                self.assert_code(result, 1, "hides the exit code")
+                self.assertFalse(self.state.exists())
+
+    def test_quoted_and_redirected_characters_are_not_operators(self) -> None:
+        run = f"{shlex.quote(sys.executable)} -c \"print('Ran 2 tests in 0.1s')\""
+        for line in (f"cd . && {run} 2>&1", f"{run} 'a|b;c' > out.txt 2>&1 && cat out.txt"):
+            with self.subTest(line=line):
+                self.assert_code(self.shell(line), 0, "2 tests ran")
+
     def test_reads_each_runner(self) -> None:
         outputs = {
             "pytest": ("===== 3 passed, 2 skipped in 0.10s =====", 3),

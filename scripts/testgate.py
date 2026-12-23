@@ -8,7 +8,8 @@
 `after` needs a pass with at least as many tests run, so a cleanup cannot go
 green by deleting or skipping one. Put FILE outside the project.
 
-A single quoted COMMAND is run by the shell. Counts are read from unittest,
+A single quoted COMMAND is run by the shell, and may not pipe or chain the tests in
+a way that loses their exit code (`|`, `||`, `;`, `&`). Counts are read from unittest,
 pytest, Jest, Vitest, node:test, `go test -v` and Cargo output.
 
 Stdlib-only. Exit 0 passed, 1 failed or refused, 3 passed but unproven because
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +49,16 @@ def count_tests(output: str) -> int | None:
     if lines:
         return sum(int(n) for line in lines for n in re.findall(r"(\d+) (?:passed|failed)\b", line))
     return None
+
+
+def hides_exit_code(line: str) -> bool:
+    """True if the shell would report something other than the tests' own result."""
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        return any(token in ("|", "||", "|&", ";", "&") for token in lexer)
+    except ValueError:  # unbalanced quotes: the shell will report that itself
+        return False
 
 
 def run(command: list[str]) -> tuple[int, int | None]:
@@ -101,6 +113,10 @@ def main() -> int:
     parser.add_argument("command", nargs="+")
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")
+    if len(args.command) == 1 and hides_exit_code(args.command[0]):
+        print("STOP: that command hides the exit code of the tests. Give it without "
+              "pipes, ';', '||' or '&'.")
+        return 1
     return (before if args.step == "before" else after)(args.state, args.command)
 
 
