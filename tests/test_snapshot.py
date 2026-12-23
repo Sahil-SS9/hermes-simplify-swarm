@@ -175,6 +175,26 @@ class RestoreTests(SnapshotCase):
         self.assertEqual(path.read_bytes(), b"mine\n")
         self.assertEqual(path.stat().st_mode & 0o7777, 0o755)
 
+    @unittest.skipUnless(hasattr(os, "chown"), "POSIX ownership")
+    def test_undo_finishes_when_the_mode_cannot_be_set_after_the_owner(self) -> None:
+        path = self.write("a.py", b"mine\n")
+        sid = self.save("a.py")
+        path.write_bytes(b"swarm\n")
+        self.run_tool("seal", sid)
+        tool = load_tool()
+        store = Path(json.loads(self.run_tool("status", sid))["store"])
+        real, given = os.chmod, []
+
+        def not_after_giving_it_away(target, mode) -> None:
+            if given:
+                raise PermissionError("not the owner any more")
+            real(target, mode)
+
+        with mock.patch.object(os, "chown", side_effect=lambda *a: given.append(a)), \
+             mock.patch.object(os, "chmod", side_effect=not_after_giving_it_away):
+            tool.restore(self.root, store.parent, sid, False)
+        self.assertEqual(path.read_bytes(), b"mine\n")
+
     def test_paths_are_relative_to_the_current_folder(self) -> None:
         path = self.write("pkg/a.py", b"mine\n")
         sid = self.run_tool("save", "a.py", cwd=self.root / "pkg").splitlines()[-1]

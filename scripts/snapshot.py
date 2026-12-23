@@ -142,7 +142,8 @@ def write_atomic(path: Path, data: bytes, mode: int, owner: list[int] | None = N
                     os.chown(tmp, *owner)
             info = os.stat(tmp)
             if [info.st_uid, info.st_gid] == owner:
-                os.chmod(tmp, mode)
+                with contextlib.suppress(OSError):  # root may set owners but not modes
+                    os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
